@@ -1,6 +1,6 @@
 """Inspect the PFF FC World Cup 2022 dataset.
 
-    python -m src.data_analysis.pff_inspection [--out DIR]
+    python datasets/pff_world_cup/code/inspect_data.py [--out DIR]
 
 Sections printed:
   1. File coverage: which matches have tracking / metadata / rosters / events.
@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..data_pipeline import pff_loader as pff
+import pff_loader as pff
 
 FPS = 29.97
 MAX_PLAUSIBLE_SPEED = 12.0  # m/s; elite sprint peaks are ~10-11 m/s

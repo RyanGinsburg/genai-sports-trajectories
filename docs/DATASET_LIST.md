@@ -1,0 +1,72 @@
+# Dataset inventory
+
+A running list of every tracking dataset we have looked at. Each dataset gets an
+entry only once it has actually been inspected. Details are in each
+`datasets/<name>/README.md`.
+
+## Tiers
+
+| Tier | Definition | Use |
+|---|---|---|
+| **1** | Professional, full-pitch, all-player tracking, with every position actually observed | Core corpus: priority |
+| **2** | Professional, but partial, broadcast-derived, noisy or estimated tracking | Secondary or generalization testing |
+| **3** | Amateur, college or youth, or otherwise outside the core scope | Fallback or special validation only |
+
+## Summary
+
+| Dataset | Tier | Games (local) | FPS | All 22 observed | Ball | Events | Downloaded | Inspected | Standardized |
+|---|---|---|---|---|---|---|---|---|---|
+| [IDSSE](../datasets/idsse/README.md) | 1 | 7 | 25 | Yes | Yes | Yes | Yes | Yes | No |
+| [PFF World Cup 2022](../datasets/pff_world_cup/README.md) | 2 | 22 of 64 | 29.97 (~15 Hz real) | No (63% estimated) | Partial | 15 of 22 | Partial | Yes | No |
+
+---
+
+## IDSSE
+
+- **Tier:** 1
+- **Status:** inspected; standardization not started
+- **Competition:** Bundesliga + 2. Bundesliga, 2022/23
+- **Professional:** yes
+- **Games:** 7 (complete release; 5 are Fortuna Düsseldorf home games)
+- **Full all-player tracking:** yes, in-stadium optical, all observed
+- **FPS:** 25
+- **Ball:** yes, every frame, with in-play flag
+- **Events:** yes (official DFL)
+- **Possession:** per-frame flag
+- **Access / license:** figshare, CC BY 4.0
+- **Notes:** cleanest data we have, but small. Event coordinates and time zone differ from the tracking data.
+
+## PFF World Cup 2022
+
+- **Tier:** 2
+- **Status:** inspected; standardization not started
+- **Competition:** FIFA Men's World Cup 2022
+- **Professional:** yes
+- **Games:** 22 local, of 64 released
+- **Full all-player tracking:** no. Broadcast-derived; 63% of positions are estimated off-camera
+- **FPS:** 29.97 nominal; raw coordinates update ~15 Hz
+- **Ball:** partial (missing 35–47% of frames)
+- **Events:** yes, for 15 of the 22 tracked games
+- **Possession:** not inspected
+- **Access / license:** request form; no stated license, so treat as not redistributable
+- **Notes:** estimated positions and smoothing appear to use future frames. Use only fully visible windows, for generalization. Re-downloading might get all 64 games.
+
+---
+
+## Template for a new dataset
+
+```text
+## <Name>
+- Tier:
+- Status:            (found / downloaded / inspected / standardized)
+- Competition:
+- Professional:
+- Games:
+- Full all-player tracking:
+- FPS:
+- Ball:
+- Events:
+- Possession:
+- Access / license:
+- Notes:
+```

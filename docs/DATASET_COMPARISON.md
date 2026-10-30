@@ -8,9 +8,9 @@ more than size. The reasons are in §4.
 All numbers were measured on our **local** copies with:
 
 ```bash
-python -m src.data_analysis.pff_inspection     # PFF
-python -m src.data_analysis.idsse_inspection   # IDSSE
-python -m src.data_analysis.compare_datasets   # side by side
+python datasets/pff_world_cup/code/inspect_data.py   # PFF
+python datasets/idsse/code/inspect_data.py           # IDSSE
+python datasets/compare_datasets.py                  # side by side
 ```
 
 Some PFF checks use 6 of the 22 matches to stay fast (3850, 3832, 10513, 3819,
@@ -18,7 +18,7 @@ Some PFF checks use 6 of the 22 matches to stay fast (3850, 3832, 10513, 3819,
 
 ---
 
-## 1. PFF / Gradient World Cup 2022 (`data/pff_world_cup/`)
+## 1. PFF / Gradient World Cup 2022 (`datasets/pff_world_cup/`)
 
 | | |
 |---|---|
@@ -91,7 +91,7 @@ files is patchy. Redistribution terms are unclear.
 
 ---
 
-## 2. IDSSE / Sportec Bundesliga 2022/23 (`data/idsse_bundesliga/`)
+## 2. IDSSE / Sportec Bundesliga 2022/23 (`datasets/idsse/`)
 
 | | |
 |---|---|

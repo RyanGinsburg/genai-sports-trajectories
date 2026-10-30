@@ -1,97 +1,72 @@
 # GenAI Sports Trajectory Prediction
 
-### Research question
+**Current phase: Professional Soccer Tracking Data Collection & Standardization
+(Weeks 1–2).**
 
-Soccer trajectory prediction models usually work on **continuous** coordinates:
-sequences of `(x, y)` positions, velocities and so on. We want to test whether
-short segments of player movement can instead be represented as **discrete
-movement tokens**, a learned vocabulary of motion patterns such as "accelerate
-forward" or "cut left". We then want to know whether predicting the next tokens
-works as well as, or better than, predicting continuous coordinates.
+### Goal
 
-> Can learned discrete movement tokens provide a useful representation for
-> soccer player trajectory prediction compared with conventional
-> continuous-coordinate representations?
+We want to test whether short segments of soccer player movement can be
+represented as **discrete movement tokens**, and whether predicting tokens works
+as well as, or better than, predicting continuous `(x, y)` coordinates.
 
-Details: [PROJECT_PLAN.md](PROJECT_PLAN.md).
+The first step is data. Weeks 1–2 build as large a standardized corpus as
+possible from trustworthy professional all-player tracking datasets. Week 3 is
+movement tokenization, and Week 4 is trajectory prediction. See
+[PROJECT_PLAN.md](PROJECT_PLAN.md).
 
-### Current status
+### How the repo is organized
 
-**Current phase: Dataset Selection & Initial Data Exploration**
-
-We have obtained and inspected two candidate datasets. No tokenization,
-prediction models or experiments have been implemented yet.
-
-### Candidate datasets
-
-- **PFF / Gradient 2022 FIFA World Cup:** broadcast-video tracking; 22 matches
-  with tracking in our local copy.
-- **IDSSE / Sportec Bundesliga 2022/23:** in-stadium optical tracking; 7 matches.
-
-Findings and the proposed primary dataset:
-[docs/DATASET_COMPARISON.md](docs/DATASET_COMPARISON.md).
-
-### Planned high-level pipeline
+Each dataset lives in its own folder, with its own raw files, code and output.
+Raw formats and code differ between datasets, but **every standardized output
+follows one shared format**: [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md).
 
 ```text
-Tracking Data
-     ↓
-Data Pipeline
-     ↓
-Standardized Player Trajectories
-     ↓
- ┌──────────────────┬──────────────────┐
- │ Continuous Model │ Movement Tokens  │
- └──────────────────┴──────────────────┘
-             ↓
-      Trajectory Prediction
-             ↓
-          Evaluation
+datasets/
+  idsse/                 Tier 1: Bundesliga, 7 games, 25 Hz in-stadium tracking
+  pff_world_cup/         Tier 2: World Cup 2022, 22 games, broadcast-derived
+    README.md            facts, status, quality notes, how to get the data
+    raw/                 original files (git-ignored)
+    cache/               loader's Parquet cache (git-ignored)
+    standardized/        common-format output (git-ignored)
+    code/                loader, inspect_data.py, standardize.py
+  compare_datasets.py    side-by-side comparison of the two
+docs/
+  DATA_FORMAT.md         the shared standardized format
+  DATASET_LIST.md        inventory and tiers of all datasets
+  DATASET_COMPARISON.md  IDSSE vs PFF findings
+notebooks/
+  dataset_exploration.ipynb   plots one player from each dataset
 ```
 
-Only data loading and inspection exist today. Standardized trajectories and
-everything after them are planned future work.
+### Status
 
-### Team
+| Dataset | Tier | Downloaded | Inspected | Standardized |
+|---|---|---|---|---|
+| IDSSE | 1 | Yes (7/7) | Yes | Not started |
+| PFF World Cup | 2 | Partial (22/64) | Yes | Not started |
 
-A 3-person subteam with three **proposed** workstreams. Owners for 2 and 3 will
-be decided at the first meeting.
-
-1. **Data Pipeline & Preprocessing**: Ryan (subteam lead)
-2. **Movement Tokenization**: TBD
-3. **Prediction Models & Evaluation**: TBD
+No tokenization or ML code is in this repo. Exploratory work from before the
+plan changed is kept outside the repo, in
+`../genai-sports-trajectory-prediction-premeeting-archive/`.
 
 ### Setup
 
-Tested with Python 3.14 and the package versions pinned in `requirements.txt`.
-The pins need a recent Python; 3.12 or newer is recommended.
+Tested with Python 3.14; 3.12 or newer is recommended.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-The datasets are **not in Git**. Download them and place them in
-`data/pff_world_cup/` and `data/idsse_bundesliga/` as described in
-[data/README.md](data/README.md).
-
-Run from the repository root:
+Raw data is not in Git. Each dataset's README explains how to get it and where
+to put it. Scripts can be run from any directory, for example:
 
 ```bash
-.venv/bin/python -m src.data_pipeline.pff_loader        # parse PFF tracking once (~70 s, all cores)
-.venv/bin/python -m src.data_pipeline.idsse_loader      # parse IDSSE positions once (~7 s)
-.venv/bin/python -m src.data_analysis.pff_inspection    # PFF findings
-.venv/bin/python -m src.data_analysis.idsse_inspection  # IDSSE findings
-.venv/bin/python -m src.data_analysis.compare_datasets  # side-by-side comparison
+.venv/bin/python datasets/idsse/code/inspect_data.py
 ```
 
-`notebooks/dataset_exploration.ipynb` loads one match from each dataset and plots
-one player's trajectory.
+### Git history note
 
-```text
-data/                 local datasets (git-ignored) + README
-docs/                 DATASET_COMPARISON.md
-notebooks/            dataset_exploration.ipynb
-src/data_pipeline/    pff_loader.py, idsse_loader.py
-src/data_analysis/    pff_inspection.py, idsse_inspection.py, compare_datasets.py
-```
+Raw PFF files that were accidentally committed early on were removed from the
+whole Git history on 2026-10-30. That rewrite changed every commit hash, so
+clones made before then must be deleted and re-cloned. Never commit data.

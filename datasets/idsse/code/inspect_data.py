@@ -1,6 +1,6 @@
 """Inspect the IDSSE / Sportec (DFL) Bundesliga dataset.
 
-    python -m src.data_analysis.idsse_inspection [--out DIR]
+    python datasets/idsse/code/inspect_data.py [--out DIR]
 
 Per match: competition, duration, frame gaps, players per frame, missing
 values, coordinate ranges and precision, whether positions really update every
@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..data_pipeline import idsse_loader as idsse
+import idsse_loader as idsse
 
 FPS = idsse.FPS
 MAX_PLAUSIBLE_SPEED = 12.0
