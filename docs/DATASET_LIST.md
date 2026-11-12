@@ -18,6 +18,7 @@ entry only once it has actually been inspected. Details are in each
 |---|---|---|---|---|---|---|---|---|---|---|
 | [IDSSE](datasets/idsse.md) | 1 | `stadium_optical` | 7 | 25 | Yes | Yes | Yes | Yes | Yes | 7 of 7 |
 | [PFF World Cup 2022](datasets/pff_world_cup.md) | 2 | `broadcast` | 22 of 64 | 29.97 (~15 Hz real) | No (63% estimated) | Partial | 15 of 22 | Partial | Yes | No |
+| [Metrica sample data](datasets/metrica.md) | not assigned (professional status unverified) | `unknown` | 3 | 25 | Unknown (no gaps; motion smoother than TRACAB) | Partial (32–41% missing) | Yes | Yes | Yes | 3 of 3 |
 
 **Next to download and inspect:** Metrica, Hammarby, Alfheim (Alfheim tracks one team only).
 
@@ -54,6 +55,22 @@ entry only once it has actually been inspected. Details are in each
 - **Possession:** not inspected
 - **Access / license:** request form; no stated license, so treat as not redistributable
 - **Notes:** estimated positions and smoothing appear to use future frames. Use only fully visible windows, for generalization. Re-downloading might get all 64 games.
+
+## Metrica sample data
+
+- **Tier:** not assigned. **Professional status unverified**
+- **Status:** standardized, 3 of 3 games. Validated on `main` @ `d88a63e`: each game 0 FAIL, 11 WARN, 100 PASS. WARNs include ball jumps > 50 m/s that can't be split into live and dead because the source has no in-play flag (154 / 121 / 106 per game; kept unsmoothed)
+- **Competition:** unknown (anonymized; Game 3 is labelled "Demo" and has 6–7 substitutions per team)
+- **Professional:** unverified
+- **Games:** 3 (complete release): 2 CSV, 1 FIFA EPTS
+- **Tracking type:** `unknown` (Game 3's EPTS metadata says only "Optical")
+- **Full all-player tracking:** every on-pitch player in every frame. Motion is smoother than in IDSSE's TRACAB data: on a common 1 cm grid, exactly straight steps are ~1.75× as common for players and ~4–6× for the ball. Source smoothing or interpolation, or just less noise; unknown
+- **FPS:** 25
+- **Ball:** x, y only; missing in 32–41% of frames; no in-play flag
+- **Events:** yes, all linked to tracking frames
+- **Possession:** none
+- **Access / license:** GitHub (metrica-sports/sample-data); no license stated, so treat as not redistributable and credit Metrica Sports
+- **Notes:** anonymized, so IDs are game-scoped (`id_scope` `game`). Positions are clipped at 5% outside the pitch. About 5% of frames have two players at identical coordinates. kloppy is not used: it flips y in its CSV loader only and relabels events
 
 ---
 
