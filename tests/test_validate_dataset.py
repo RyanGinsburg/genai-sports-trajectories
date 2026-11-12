@@ -11,6 +11,8 @@ lives in a temporary directory; the real output is never touched.
 2. Substitution overlap: a team may show 12 players only on a frame where one
    player's last frame meets another's first at identical coordinates (Metrica
    style). Nearby variants must still FAIL.
+3. Ball / event edge cases: null in_play or z; events while the ball is untracked;
+   all-null in_play must neither hide ball jumps nor crash scripts/plot_frame.py.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ import json
 import shutil
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -26,6 +29,7 @@ import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO_ROOT / "scripts"), str(REPO_ROOT)]
+import plot_frame  # noqa: E402
 import validate_dataset as v  # noqa: E402
 
 GAME = REPO_ROOT / "data/standardized/idsse/idsse_DFL-MAT-J03WMX"
@@ -36,10 +40,14 @@ SUB_TEAM = "idsse_DFL-CLU-000008"
 PER_FRAME_CHECK = f"{SUB_TEAM}: ≤ 11 per frame (12 only at a substitution boundary)"
 
 
-def run_copy(mutate, keep_anomalies: bool = False) -> v.Report:
-    """Copy the game, apply ``mutate(tracking, meta, game_dir)``, validate the copy."""
+@contextmanager
+def game_copy(mutate, keep_anomalies: bool = False):
+    """Temporary ``<root>/idsse/<game>`` copy with ``mutate(tracking, meta, game_dir)`` applied.
+
+    Yields ``(root, game_dir)``; ``root`` can stand in for data/standardized/.
+    """
     with tempfile.TemporaryDirectory() as tmp:
-        d = Path(tmp) / GAME.name
+        d = Path(tmp) / "idsse" / GAME.name
         shutil.copytree(GAME, d)
         if not keep_anomalies:
             (d / "anomalies.csv").unlink(missing_ok=True)  # would also (correctly) flag the change
@@ -48,6 +56,12 @@ def run_copy(mutate, keep_anomalies: bool = False) -> v.Report:
         out = mutate(t, meta, d)
         (out if out is not None else t).to_parquet(d / "tracking.parquet", index=False)
         (d / "metadata.json").write_text(json.dumps(meta), encoding="utf-8")
+        yield Path(tmp), d
+
+
+def run_copy(mutate, keep_anomalies: bool = False) -> v.Report:
+    """Copy the game, apply ``mutate``, validate the copy."""
+    with game_copy(mutate, keep_anomalies) as (_, d):
         rep, _ = v.validate_game(d, "idsse")
     return rep
 
@@ -176,13 +190,88 @@ def test_ball_in_play_and_z_may_be_null() -> None:
     assert hit, "a ball row without x was accepted"
 
 
+# --- A: events while the ball is untracked ------------------------------------------
+
+def _drop_ball_at_event_frames(t, m, d):
+    ev = pd.read_csv(d / "events.csv")
+    frames = ev.frame.dropna().astype(int)
+    window = {f + k for f in frames for k in range(-25, 26)}  # ±1 s around each linked event
+    b = pd.read_parquet(d / "ball.parquet")
+    b[~b.frame.isin(window)].to_parquet(d / "ball.parquet", index=False)
+
+
+def _bad_event_frame(t, m, d):
+    ev = pd.read_csv(d / "events.csv", dtype={"source_event_id": str})
+    ev.loc[ev.frame.notna().idxmax(), "frame"] = 9_999_999
+    ev.to_csv(d / "events.csv", index=False)
+
+
+def test_event_frames_checked_against_tracking() -> None:
+    rep = run_copy(_drop_ball_at_event_frames)
+    statuses = status_of(rep, "event frames exist in tracking")
+    print(f"  ball untracked around every linked event: {statuses}, worst {rep.worst()}")
+    assert statuses == {"PASS"}, statuses
+    assert rep.worst() != "FAIL", [r for r in rep.rows if r[1] == "FAIL"]
+    rep = run_copy(_bad_event_frame)
+    hit = flagged(rep, "event frames exist in tracking")
+    print(f"  event frame not in tracking: {'CAUGHT' if hit else 'MISSED'}")
+    assert hit, "an event frame missing from tracking was accepted"
+
+
+# --- B / C: ball in_play entirely null --------------------------------------------------
+
+def _all_null_in_play(jumps: bool):
+    def change(b):
+        b = b.assign(in_play=pd.array([pd.NA] * len(b), dtype="boolean"))
+        if jumps:  # teleport the ball on 2% of rows
+            b["x"] = np.where(b.index % 50 == 0, -b.x - 20, b.x)
+        return b
+    return _ball(change)
+
+
+UNSPLIT = "ball jumps > 50 m/s (in-play unknown, not split)"
+
+
+def test_all_null_in_play_does_not_hide_ball_jumps() -> None:
+    rep = run_copy(_all_null_in_play(jumps=False))
+    rows = [r for r in rep.rows if UNSPLIT in r[2]]
+    print(f"  all-null in_play, real data: {[(r[1], r[3]) for r in rows]}, worst {rep.worst()}")
+    assert rows, "ball jumps not reported when in_play is all null"
+    assert not [r for r in rep.rows if "while in play" in r[2]], "split check ran without in_play data"
+    assert rep.worst() != "FAIL", [r for r in rep.rows if r[1] == "FAIL"]
+    rep = run_copy(_all_null_in_play(jumps=True))
+    hit = flagged(rep, UNSPLIT)
+    print(f"  all-null in_play + injected jumps: {'CAUGHT' if hit else 'MISSED'} {hit[0][3] if hit else ''}")
+    assert hit and hit[0][1] == "WARN", "injected ball jumps hidden when in_play is all null"
+
+
+def test_plot_frame_with_all_null_in_play() -> None:
+    with game_copy(_all_null_in_play(jumps=False)) as (root, d):
+        saved = plot_frame.STD_ROOT
+        plot_frame.STD_ROOT = root
+        try:
+            png = plot_frame.plot("idsse", d.name, 1, 1500.0, False, root / "frame.png")
+            ok = png.exists() and png.stat().st_size > 10_000
+            print(f"  plot with ball, in_play null: {'ok' if ok else 'no image'} ({png.stat().st_size:,} bytes)")
+            assert ok
+            try:
+                plot_frame.plot("idsse", d.name, 1, 1500.0, True, root / "frame2.png")
+                raise AssertionError("--in-play with no in_play values should stop with a message")
+            except SystemExit as exc:
+                print(f"  --in-play with all-null in_play: clean stop ({exc})")
+        finally:
+            plot_frame.STD_ROOT = saved
+
+
 def main() -> int:
     if not (GAME / "tracking.parquet").exists():
         print(f"FAIL: {GAME} not converted")
         return 1
     failed = 0
     for test in (test_broken_copies_are_caught, test_substitution_overlap_allowed,
-                 test_substitution_overlap_variants_rejected, test_ball_in_play_and_z_may_be_null):
+                 test_substitution_overlap_variants_rejected, test_ball_in_play_and_z_may_be_null,
+                 test_event_frames_checked_against_tracking, test_all_null_in_play_does_not_hide_ball_jumps,
+                 test_plot_frame_with_all_null_in_play):
         print(test.__name__)
         try:
             test()

@@ -421,7 +421,7 @@ def check_ball(rep: Report, meta: dict, ball: pd.DataFrame, tracking: pd.DataFra
     v = np.hypot(np.diff(b.x.values), np.diff(b.y.values))[one] * fps
     if len(v):
         jump = v > BALL_MAX_SPEED
-        if "in_play" in b:
+        if "in_play" in b and b.in_play.notna().any():
             # a step counts as in play only if the ball is in play at both ends
             ip = b.in_play.astype("object").where(b.in_play.notna(), False).astype(str).str.lower().eq("true").values
             live = (ip[1:] & ip[:-1])[one]
@@ -434,8 +434,11 @@ def check_ball(rep: Report, meta: dict, ball: pd.DataFrame, tracking: pd.DataFra
             rep.add(sec, "PASS", "ball jumps while dead (info: resets, new balls)",
                     f"{n_dead}; max {v[~live].max():.1f} m/s" if (~live).any() else "0")
         else:
+            # no in-play information at all: one unsplit count, same WARN threshold
             n = int(jump.sum())
-            rep.ok(n / len(v) <= JUMP_WARN_FRAC * 10, sec, f"ball jumps > {BALL_MAX_SPEED:g} m/s",
+            rep.metrics["ball_jumps_live"], rep.metrics["ball_jumps_dead"] = f"{n} (unsplit)", "–"
+            rep.ok(n / len(v) <= JUMP_WARN_FRAC * 10, sec,
+                   f"ball jumps > {BALL_MAX_SPEED:g} m/s (in-play unknown, not split)",
                    f"{n} of {len(v):,} steps; max {v.max():.1f} m/s", bad="WARN")
     if "speed" in ball and len(v):
         sp = b.speed.values[1:][one]
@@ -471,10 +474,12 @@ def check_events(rep: Report, meta: dict, events: pd.DataFrame, players: pd.Data
         bad = (xy.x.abs() > hl + 1) | (xy.y.abs() > hw + 1)
         rep.ok(not bad.any(), sec, "event x/y on the pitch (centre origin)", f"{int(bad.sum())} outside",
                bad="WARN")
-    if "frame" in events and "frame" in tracking and ball is not None and "frame" in ball:
+    if "frame" in events and "frame" in tracking:
         ef = events.dropna(subset=["frame"])
         if len(ef):
-            m = ef.merge(ball[["period", "frame", "timestamp"]], on=["period", "frame"], suffixes=("", "_trk"))
+            # tracking frames, not ball rows: an event can happen while the ball is untracked
+            frames = tracking[["period", "frame", "timestamp"]].drop_duplicates(["period", "frame"])
+            m = ef.merge(frames, on=["period", "frame"], suffixes=("", "_trk"))
             rep.ok(len(m) == len(ef), sec, "event frames exist in tracking", f"{len(m)} of {len(ef)}")
             if len(m):
                 d = (m.timestamp - m.timestamp_trk).abs()
