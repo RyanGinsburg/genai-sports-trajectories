@@ -6,7 +6,8 @@
 Uses data/standardized/idsse/idsse_DFL-MAT-J03WMX (convert it first). Every copy
 lives in a temporary directory; the real output is never touched.
 
-1. Broken copies: each must produce a FAIL or WARN on the named check.
+1. Broken copies (the original 16 plus newer cases): each must produce a FAIL or WARN
+   on the named check.
 2. Substitution overlap: a team may show 12 players only on a frame where one
    player's last frame meets another's first at identical coordinates (Metrica
    style). Nearby variants must still FAIL.
@@ -99,6 +100,9 @@ BROKEN = [
     ("bad quality_flag", lambda t, m, d: t.assign(quality_flag="observed"), "quality_flag"),
     ("coordinate_system edited", lambda t, m, d: m["coordinate_system"].update(origin="corner"), "coordinate_system"),
     ("teleporting player", lambda t, m, d: t.assign(x=np.where(t.index % 50 == 0, -t.x, t.x)), "jumps"),
+    ("id_scope missing", lambda t, m, d: m.pop("id_scope") and None, "required field `id_scope`"),
+    ("bad period_start_basis", lambda t, m, d: m["periods"][0].update(period_start_basis="kickoff"),
+     "period_start_basis allowed"),
 ]
 
 

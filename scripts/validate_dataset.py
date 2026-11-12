@@ -133,8 +133,7 @@ def check_metadata(rep: Report, game_dir: Path, dataset: str) -> dict | None:
     rep.ok(meta.get("game_id") == game_dir.name, sec, "game_id = folder name", str(meta.get("game_id")))
     rep.ok(meta.get("source_dataset") == dataset, sec, "source_dataset = dataset", str(meta.get("source_dataset")))
     rep.ok(str(meta.get("game_id", "")).startswith(f"{dataset}_"), sec, "game_id has dataset prefix")
-    if "id_scope" in meta:
-        rep.ok(meta["id_scope"] in schema.ID_SCOPES, sec, "id_scope allowed", str(meta["id_scope"]))
+    rep.ok(meta.get("id_scope") in schema.ID_SCOPES, sec, "id_scope allowed", str(meta.get("id_scope")))
     rep.ok(meta.get("tracking_type") in schema.TRACKING_TYPES, sec, "tracking_type allowed",
            str(meta.get("tracking_type")))
     rep.ok(meta.get("coordinate_system") == schema.COORDINATE_SYSTEM, sec,
@@ -153,8 +152,11 @@ def check_metadata(rep: Report, game_dir: Path, dataset: str) -> dict | None:
     has_ko = bool(ko) and all(v is not None for v in ko)
     rep.ok(has_ko, sec, "periods have kickoff_offset_s", str(ko), bad="WARN")
     if has_ko:
-        rep.ok(all(isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 for v in ko), sec,
-               "kickoff_offset_s is a number ≥ 0", str(ko))
+        rep.ok(all(isinstance(v, (int, float)) and not isinstance(v, bool) and np.isfinite(v) for v in ko), sec,
+               "kickoff_offset_s is a finite number", str(ko))
+    bases = [p["period_start_basis"] for p in periods if isinstance(p, dict) and "period_start_basis" in p]
+    if bases:
+        rep.ok(set(bases) <= schema.PERIOD_START_BASES, sec, "period_start_basis allowed", ", ".join(map(str, bases)))
     if len(tracked) < 2:
         rep.ok(bool(meta.get("notes")), sec, "one-team tracking explained in notes")
     return meta
@@ -495,15 +497,25 @@ def check_possession(rep: Report, meta: dict, pos: pd.DataFrame) -> None:
         rep.ok(set(pos.source.dropna()) <= schema.POSSESSION_SOURCES, sec, "source values allowed")
 
 
-def check_anomalies(rep: Report, anomalies: pd.DataFrame, tracking: pd.DataFrame, players: pd.DataFrame,
-                    fps: float) -> None:
+def check_frozen_time(rep: Report, detected: pd.DataFrame, tracking: pd.DataFrame, fps: float) -> None:
+    """Info: share of tracked player-time spent in frozen stretches (identical position ≥ 1 s)."""
+    frozen = detected[detected.anomaly_type == "frozen_position"]
+    frozen_rows = int((np.round(frozen.duration_s * fps) + 1).sum())  # rows covered, both ends included
+    share = frozen_rows / len(tracking) if len(tracking) else 0.0
+    rep.metrics["frozen_time_pct"] = 100 * share
+    rep.add("bounds / jumps", "PASS", "frozen player-time (info)",
+            f"{share:.2%} of tracked player-time ({frozen_rows / fps / 60:.1f} of {len(tracking) / fps / 60:.0f} "
+            f"player-minutes) in {len(frozen)} stretches of identical position ≥ {schema.ANOMALY_FROZEN_MIN_S:g} s")
+
+
+def check_anomalies(rep: Report, anomalies: pd.DataFrame, detected: pd.DataFrame, players: pd.DataFrame) -> None:
     sec = "anomalies"
     rep.ok(set(anomalies.anomaly_type) <= schema.ANOMALY_TYPES, sec, "anomaly_type values allowed")
     if "source" in anomalies:
         rep.ok(set(anomalies.source.dropna()) <= {"derived"}, sec, "source = derived")
     rep.ok(set(anomalies.player_id) <= set(players.player_id), sec, "anomaly players are in players.csv")
     rep.ok((anomalies.end_time >= anomalies.start_time).all(), sec, "end_time ≥ start_time")
-    expected = anomaly_detection.summary(anomaly_detection.detect(tracking, fps))
+    expected = anomaly_detection.summary(detected)
     found = anomaly_detection.summary(anomalies)
     rep.metrics.update({f"anomalies_{k}": v for k, v in found.items()})
     rep.ok(found == expected, sec, "anomalies.csv matches tracking (recomputed)",
@@ -544,6 +556,8 @@ def validate_game(game_dir: Path, dataset: str) -> tuple[Report, pd.DataFrame | 
     check_time(rep, meta, tracking, fps)
     check_presence(rep, meta, tracking, fps)
     check_bounds_jumps(rep, meta, tracking, steps)
+    detected = anomaly_detection.detect(tracking, fps)
+    check_frozen_time(rep, detected, tracking, fps)
     ball = tables.get("ball.parquet")
     if ball is not None:
         check_ball(rep, meta, ball, tracking, fps)
@@ -552,7 +566,7 @@ def validate_game(game_dir: Path, dataset: str) -> tuple[Report, pd.DataFrame | 
     if "possession.csv" in tables:
         check_possession(rep, meta, tables["possession.csv"])
     if "anomalies.csv" in tables:
-        check_anomalies(rep, tables["anomalies.csv"], tracking, players, fps)
+        check_anomalies(rep, tables["anomalies.csv"], detected, players)
     roster = players.assign(game_id=meta["game_id"],
                             team_name=players.team_id.map({meta["home_team_id"]: meta.get("home_team"),
                                                            meta["away_team_id"]: meta.get("away_team")}))
@@ -589,9 +603,9 @@ def render(dataset: str, reports: list[Report]) -> str:
     if games:
         lines += ["", "## Summary across games", "",
                   "| Game | Teams | Min | Player rows | Players | Players per frame (share of frames) "
-                  "| Min per team | Player jumps > 12 m/s (max) | of which > 50 m/s | Frozen ≥ 1 s | Ball jumps live / dead | Events (delete) "
+                  "| Min per team | Player jumps > 12 m/s (max) | of which > 50 m/s | Frozen ≥ 1 s | Frozen player-time | Ball jumps live / dead | Events (delete) "
                   "| Before start | Event vs frame offset s, median / max (n) |",
-                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for r in games:
             m = r.metrics
             lines.append(
@@ -599,6 +613,7 @@ def render(dataset: str, reports: list[Report]) -> str:
                 f"| {m.get('players', '')} | {m.get('players_per_frame', '')} | {min(m.get('min_per_team', [0]))} "
                 f"| {m.get('player_jumps', '')} ({m.get('player_jump_max', 0):.1f}) "
                 f"| {m.get('player_teleports', '')} | {m.get('anomalies_frozen_position', '–')} "
+                f"| {m.get('frozen_time_pct', float('nan')):.2f}% "
                 f"| {m.get('ball_jumps_live', '')} / {m.get('ball_jumps_dead', '')} "
                 f"| {m.get('events', '')} ({m.get('deletes', '')}) | {m.get('events_before_start', '')} "
                 f"| {m.get('event_offset', '–')} ({m.get('event_frame_n', 0)}) |")

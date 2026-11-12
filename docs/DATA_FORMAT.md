@@ -79,14 +79,18 @@ One JSON object per game.
 | `tracked_team_ids` | REQUIRED | Teams whose players have tracking rows. Both teams normally; one team for single-team sources such as Alfheim. Explain any gap in `notes` |
 | `tracking_type` | REQUIRED | One of `stadium_optical` (fixed in-stadium multi-camera system, e.g. TRACAB), `video_cv` (computer vision on non-broadcast video, e.g. a fixed tactical camera), `wearable_sensor` (GPS / local positioning worn by players), `broadcast` (computer vision on the TV broadcast feed), `unknown` |
 | `coordinate_system` | REQUIRED | Records the convention the output uses, so files are self-describing: `{"origin": "pitch_centre", "units": "m", "x": "along pitch length", "y": "across pitch width", "y_positive": "left of +x direction (standard maths axes)", "direction_normalized": false}` |
-| `periods` | REQUIRED | List of `{"period": 1, "home_attacks_positive_x": true, "kickoff_offset_s": 0.0}`. `period` and `home_attacks_positive_x` are required; direction can be inferred from kick-off positions if the source doesn't say. `kickoff_offset_s` is PREFERRED: seconds from the period's first tracking frame to the kick-off as the source defines it (0 when tracking starts at the official kick-off). Where the ball's position at that frame disagrees, say so in `notes`; never estimate a physical offset into this field |
+| `periods` | REQUIRED | List of per-period objects, e.g. `{"period": 1, "home_attacks_positive_x": true, "kickoff_offset_s": 0.0, "period_start_basis": "source_official_start"}`. Keys below |
+| ↳ `period` | REQUIRED | Period number |
+| ↳ `home_attacks_positive_x` | REQUIRED | Direction of the home team's attack. Can be inferred from kick-off positions if the source doesn't say |
+| ↳ `kickoff_offset_s` | PREFERRED | Seconds from the period's first tracking frame to the kickoff as the source defines it; physical kickoff not estimated. May be negative. If the ball at the first frame disagrees, say so in `notes` |
+| ↳ `period_start_basis` | OPTIONAL | What the period's first tracking frame is: `source_official_start` (the source's official start of the period, e.g. IDSSE) or `first_tracked_frame` (tracking simply begins there) |
 | `competition` | PREFERRED | e.g. `Bundesliga` |
 | `season` | PREFERRED | e.g. `2022/2023` |
 | `date` | PREFERRED | Kick-off date (local), ISO format `YYYY-MM-DD` |
 | `home_team`, `away_team` | PREFERRED | Team names |
 | `pitch_length_m`, `pitch_width_m` | PREFERRED | e.g. `105.0`, `68.0` |
 | `tracking_provider` | PREFERRED | Who produced the tracking, e.g. `TRACAB (ChyronHego) via DFL/Sportec`, `PFF FC` |
-| `id_scope` | PREFERRED | `global` if `player_id` and `team_id` come from source IDs that are stable across all games of the dataset (the same player has the same ID in every game); `game` if IDs are only unique within one game (e.g. built from jersey numbers). Cross-game player identity may only be used when `global` |
+| `id_scope` | REQUIRED | `global` if `player_id` and `team_id` come from source IDs that are stable across all games of the dataset (the same player has the same ID in every game); `game` if IDs are only unique within one game (e.g. built from jersey numbers). Cross-game player identity may only be used when `global` |
 | `source_url` | PREFERRED | Where the raw data was downloaded from |
 | `license` | PREFERRED | e.g. `CC BY 4.0`, or `none stated (do not redistribute)` |
 | `citation` | PREFERRED | Paper or dataset citation the license asks for |
@@ -109,8 +113,10 @@ Example (abridged):
                         "x": "along pitch length", "y": "across pitch width",
                         "y_positive": "left of +x direction (standard maths axes)",
                         "direction_normalized": false},
-  "periods": [{"period": 1, "home_attacks_positive_x": false, "kickoff_offset_s": 0.0},
-              {"period": 2, "home_attacks_positive_x": true, "kickoff_offset_s": 0.0}],
+  "periods": [{"period": 1, "home_attacks_positive_x": false, "kickoff_offset_s": 0.0,
+               "period_start_basis": "source_official_start"},
+              {"period": 2, "home_attacks_positive_x": true, "kickoff_offset_s": 0.0,
+               "period_start_basis": "source_official_start"}],
   "id_scope": "global",
   "competition": "Bundesliga",
   "season": "2022/2023",
@@ -278,6 +284,8 @@ definitions are identical everywhere. `metadata.json` `notes` states the counts.
 | Tracking artifacts | Never corrected in `tracking.parquet`; listed in `anomalies.csv` (jumps > 50 m/s, frozen ≥ 1 s) |
 | 12 players in a team | Only on a substitution-boundary frame at identical coordinates |
 | Kick-off offset | Source-defined (`kickoff_offset_s`); disagreements with the ball are noted, not estimated |
+| Frame 0 | Never assumed to be the kickoff; `period_start_basis` says what it is |
+| Player IDs | `id_scope` (required) says whether IDs hold across games |
 
 ## Still open
 

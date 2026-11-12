@@ -85,7 +85,7 @@ Output follows [docs/DATA_FORMAT.md](../DATA_FORMAT.md). Rules:
   - Everything else goes into `source_event_qualifiers` as JSON (`{"event": {…}, "elements": [[tag, {attrs}], …]}`).
   - `Delete` → `event_type = delete`, noted in `metadata.json`.
 - **Direction** is inferred from kick-off positions and checked against the `KickOff` event. The converter stops if they disagree.
-- **`kickoff_offset_s` = 0** for every period: the source's official half start. Each period where the ball is not on the centre spot at frame 0 gets a note in `metadata.json`; no physical offset is estimated.
+- **`kickoff_offset_s` = 0** and **`period_start_basis` = `source_official_start`** for every period: the source's official half start. Each period where the ball is not on the centre spot at frame 0 gets a note in `metadata.json`; no physical offset is estimated.
 - **`id_scope` = `global`**: DFL `PersonId`/`ClubId` are stable across matches (18 players appear in several games with consistent IDs and names).
 - **`anomalies.csv`** (from `src/anomalies.py`): position jumps > 50 m/s and frozen stretches ≥ 1 s; counts in `notes`. Tracking is not modified.
 
@@ -99,10 +99,12 @@ Output follows [docs/DATA_FORMAT.md](../DATA_FORMAT.md). Rules:
 
 `scripts/validate_dataset.py --dataset idsse` writes the full report to
 `data/standardized/idsse/validation_report.md`. Result: J03WMX and J03WN1 **PASS
-(119/119)**, the five 2. Bundesliga games **WARN** (position resets), no FAIL.
+(121/121)**, the five 2. Bundesliga games **WARN** (position resets), no FAIL.
 
 `anomalies.csv` per game: position jumps 0 / 0 / 87 / 75 / 97 / 86 / 90 and frozen
 stretches 321 / 487 / 368 / 356 / 567 / 225 / 388 (WMX, WN1, WOH, WOY, WPY, QQ, R9).
+Frozen player-time as a share of tracked player-time: 0.46% / 0.89% / 0.72% / 0.76% /
+0.99% / 0.61% / 0.73%.
 
 | Game | Min | Player rows | Players per frame | Jumps > 12 m/s (of which > 50 m/s) | Events (delete) | Event vs `frame` offset, median / max |
 |---|---|---|---|---|---|---|

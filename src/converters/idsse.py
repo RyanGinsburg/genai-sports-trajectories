@@ -312,7 +312,8 @@ def build_metadata(game_id: str, info: dict, directions: dict[int, bool], n_dele
         "tracked_team_ids": [home, away],
         "tracking_type": SOURCE_INFO["tracking_type"],
         "coordinate_system": dict(schema.COORDINATE_SYSTEM),
-        "periods": [{"period": p, "home_attacks_positive_x": d, "kickoff_offset_s": kickoffs[p]}
+        "periods": [{"period": p, "home_attacks_positive_x": d, "kickoff_offset_s": kickoffs[p],
+                     "period_start_basis": "source_official_start"}
                     for p, d in sorted(directions.items())],
         "competition": info["competition"],
         "season": info["season"],
