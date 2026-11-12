@@ -142,7 +142,7 @@ tracking row. Unused substitutes are left out.
 
 | Column | Status | Description |
 |---|---|---|
-| `player_id` | REQUIRED | `<dataset>_<source player id>` if the source has stable player IDs; otherwise `<game_id>_<home/away>_<jersey>` |
+| `player_id` | REQUIRED | `<dataset>_<source player id>` if the source has stable player IDs (`id_scope` = `global`); otherwise `<game_id>_<home/away>_<label>`, where `<label>` is the jersey number or, if the source has none, its own per-game player label (e.g. Metrica's `Player11`), with `id_scope` = `game` |
 | `team_id` | REQUIRED | Matches `metadata.json` |
 | `source_player_id` | PREFERRED | The player's ID in the source, if any |
 | `name` | PREFERRED | |

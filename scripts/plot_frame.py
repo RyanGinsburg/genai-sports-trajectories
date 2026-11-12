@@ -52,7 +52,10 @@ def pick_frame(tracking: pd.DataFrame, ball: pd.DataFrame | None, period: int, t
                in_play: bool) -> float:
     times = np.unique(tracking.loc[tracking.period == period, "timestamp"])
     if in_play and ball is not None and "in_play" in ball:
-        live = ball[(ball.period == period) & (ball.timestamp >= ts) & ball.in_play.astype(bool)]
+        if ball.in_play.isna().all():
+            raise SystemExit("--in-play: this game has no in_play values (all null); pick a timestamp instead")
+        known = ball.in_play.fillna(False).astype(bool)  # null = unknown, never treated as in play
+        live = ball[(ball.period == period) & (ball.timestamp >= ts) & known]
         if live.empty:
             raise SystemExit(f"no in-play frame at or after {ts} s in period {period}")
         ts = float(live.timestamp.iloc[0])
@@ -94,7 +97,8 @@ def plot(dataset: str, game: str, period: int, ts: float, in_play: bool, out: Pa
         ax.scatter([r.x], [r.y], s=70, c=INK, marker="o", edgecolors=SURFACE, linewidths=2, zorder=5,
                    label="ball")
         z = f", z {r.z:.2f} m" if "z" in b and pd.notna(r.z) else ""
-        state = "" if "in_play" not in b else (", in play" if bool(r.in_play) else ", dead ball")
+        state = ("" if "in_play" not in b else ", in-play unknown" if pd.isna(r.in_play)
+                 else ", in play" if bool(r.in_play) else ", dead ball")
         ball_txt = f"ball ({r.x:.1f}, {r.y:.1f}){z}{state}"
 
     frame_txt = f", source frame {int(fr.frame.iloc[0])}" if "frame" in fr and len(fr) else ""
