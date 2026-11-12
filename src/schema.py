@@ -25,7 +25,13 @@ SUB_OVERLAP_TOLERANCE_M = 0.01
 
 # metadata "periods" entries: required and preferred keys
 PERIOD_REQUIRED = {"period": (int,), "home_attacks_positive_x": (bool,)}
-PERIOD_PREFERRED = {"kickoff_offset_s": (int, float)}  # seconds from the period's first frame to kick-off
+# kickoff_offset_s: seconds from the period's first tracking frame to the kick-off as the source
+# defines it; the physical kick-off is not estimated. May be negative.
+PERIOD_PREFERRED = {"kickoff_offset_s": (int, float)}
+PERIOD_OPTIONAL = {"period_start_basis": (str,)}
+# What a period's first tracking frame is: the source's official start of the period, or
+# simply where the tracking begins (no official meaning).
+PERIOD_START_BASES = frozenset({"source_official_start", "first_tracked_frame"})
 
 COORDINATE_SYSTEM = {
     "origin": "pitch_centre",
@@ -52,6 +58,7 @@ METADATA = {
         "tracking_type": (str,),
         "coordinate_system": (dict,),
         "periods": (list,),
+        "id_scope": (str,),
     },
     "preferred": {
         "competition": (str,),
@@ -62,7 +69,6 @@ METADATA = {
         "pitch_length_m": (int, float),
         "pitch_width_m": (int, float),
         "tracking_provider": (str,),
-        "id_scope": (str,),
         "source_url": (str,),
         "license": (str,),
         "citation": (str,),
