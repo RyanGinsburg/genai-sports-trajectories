@@ -19,6 +19,7 @@ entry only once it has actually been inspected. Details are in each
 | [IDSSE](datasets/idsse.md) | 1 | `stadium_optical` | 7 | 25 | Yes | Yes | Yes | Yes | Yes | 7 of 7 |
 | [PFF World Cup 2022](datasets/pff_world_cup.md) | 2 | `broadcast` | 22 of 64 | 29.97 (~15 Hz real) | No (63% estimated) | Partial | 15 of 22 | Partial | Yes | No |
 | [Metrica sample data](datasets/metrica.md) | not assigned (professional status unverified) | `unknown` | 3 | 25 | Unknown (no gaps; motion smoother than TRACAB) | Partial (32–41% missing) | Yes | Yes | Yes | 3 of 3 |
+| [WCSF Groningen](datasets/wcsf_groningen.md) | 2 (proposed; pending decisions) | `unknown` (proposed; README: "optical") | 1 | 10 (from 25 Hz; 50% of rows source-interpolated) | Unknown (22 every frame, no gaps; each team in its own mirrored frame) | Yes (100% of frames, no z) | No | Yes | Yes | No (Phase 1 gate) |
 
 **Next to download and inspect:** Metrica, Hammarby, Alfheim (Alfheim tracks one team only).
 
@@ -71,6 +72,22 @@ entry only once it has actually been inspected. Details are in each
 - **Possession:** none
 - **Access / license:** GitHub (metrica-sports/sample-data); no license stated, so treat as not redistributable and credit Metrica Sports
 - **Notes:** anonymized, so IDs are game-scoped (`id_scope` `game`). Positions are clipped at 5% outside the pitch. About 5% of frames have two players at identical coordinates. kloppy is not used: it flips y in its CSV loader only and relabels events
+
+## WCSF Groningen
+
+- **Tier:** 2 proposed, pending decisions
+- **Status:** inspected (Phase 1, 2026-11-11); not converted, waiting at the Phase 1 gate
+- **Competition:** claimed Eredivisie (repo owner, GitHub issue #5); anonymized, unverified
+- **Professional:** claimed, unverified
+- **Games:** 1 (complete release)
+- **Tracking type:** `unknown` proposed (README says only "optical tracking system")
+- **Full all-player tracking:** 11 + 11 on every frame, no gaps. Each team is in its own frame (own goal at −x, both halves): a 180° rotation per team and half, which the converter must undo. y direction: relative handedness verified, global sign only weakly supported
+- **FPS:** 10, resampled by the source from 25 Hz: every other row is a linear midpoint of two 25 Hz samples. No position smoothing detectable; `speed` is a trailing 1 s mean
+- **Ball:** x, y on 100% of frames, no z
+- **Events:** none
+- **Possession:** per-frame `AliveFlag` and `PossessionFlag` (manual labels by SciSports, per the owner). `PossessionFlag` is a default `2` during dead ball
+- **Access / license:** GitHub (MatKempeGroningen/WCSF_SolutionRoom). No LICENSE file; the owner says "MIT" in an issue comment. Treated as internal use only
+- **Notes:** three substitution overlaps are not at identical coordinates (schema FAIL as frozen); substitutes' flags lead by one frame
 
 ---
 
