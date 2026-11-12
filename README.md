@@ -16,38 +16,52 @@ movement tokenization, and Week 4 is trajectory prediction. See
 
 ### How the repo is organized
 
-Each dataset lives in its own folder, with its own raw files, code and output.
-Raw formats and code differ between datasets, but **every standardized output
-follows one shared format**: [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md).
+Raw formats differ between datasets, so each has its own loader and converter,
+but **every standardized output follows one shared format**:
+[docs/DATA_FORMAT.md](docs/DATA_FORMAT.md).
 
 ```text
-datasets/
-  idsse/                 Tier 1: Bundesliga, 7 games, 25 Hz in-stadium tracking
-  pff_world_cup/         Tier 2: World Cup 2022, 22 games, broadcast-derived
-    README.md            facts, status, quality notes, how to get the data
-    raw/                 original files (git-ignored)
-    cache/               loader's Parquet cache (git-ignored)
-    standardized/        common-format output (git-ignored)
-    code/                loader, inspect_data.py, standardize.py
-  compare_datasets.py    side-by-side comparison of the two
+data/                        all git-ignored except data/README.md
+  raw/<dataset>/             original files, exactly as downloaded, never modified
+  cache/<dataset>/           loaders' Parquet caches (safe to delete)
+  standardized/<dataset>/<game_id>/   converter output in the shared format
+src/
+  loaders/<dataset>.py       our own raw-file parsers (IDSSE, PFF)
+  converters/<dataset>.py    raw -> standardized format, one per dataset
+scripts/
+  inspect_<dataset>.py       quality reports from the inspection phase
+  compare_datasets.py        IDSSE vs PFF side by side
+  validate_dataset.py        checks standardized output (written with the first converter)
 docs/
-  DATA_FORMAT.md         the shared standardized format
-  DATASET_LIST.md        inventory and tiers of all datasets
-  DATASET_COMPARISON.md  IDSSE vs PFF findings
+  DATA_FORMAT.md             the shared standardized format
+  DATASET_LIST.md            inventory and tiers of all datasets
+  DATASET_COMPARISON.md      IDSSE vs PFF findings
+  datasets/<dataset>.md      per-dataset facts, status, quality notes, how to get the data
 notebooks/
-  dataset_exploration.ipynb   plots one player from each dataset
+  dataset_exploration.ipynb  plots one player from each dataset
 ```
 
 ### Status
 
-| Dataset | Tier | Downloaded | Inspected | Standardized |
-|---|---|---|---|---|
-| IDSSE | 1 | Yes (7/7) | Yes | Not started |
-| PFF World Cup | 2 | Partial (22/64) | Yes | Not started |
+| Dataset | Tier | Tracking type | Downloaded | Inspected | Standardized |
+|---|---|---|---|---|---|
+| IDSSE | 1 | `stadium_optical` | Yes (7/7) | Yes | Not started |
+| PFF World Cup | 2 | `broadcast` | Partial (22/64) | Yes | Not started |
+| Metrica | – | – | Not yet | No | No |
+| Hammarby | – | – | Not yet | No | No |
+| Alfheim | – | – | Not yet | No | No |
 
 No tokenization or ML code is in this repo. Exploratory work from before the
 plan changed is kept outside the repo, in
 `../genai-sports-trajectory-prediction-premeeting-archive/`.
+
+### Adding a dataset
+
+1. Download it into `data/raw/<dataset>/` (lowercase with underscores, e.g.
+   `metrica`). Leave the files exactly as downloaded.
+2. Start a Claude Code session in this repo and give it the dataset prompt.
+   [CLAUDE.md](CLAUDE.md) gives every session the repo rules: where code,
+   output and notes go, and that it must stop for review after each phase.
 
 ### Setup
 
@@ -58,11 +72,11 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-Raw data is not in Git. Each dataset's README explains how to get it and where
-to put it. Scripts can be run from any directory, for example:
+Raw data is not in Git. Each `docs/datasets/<dataset>.md` explains how to get
+it. Scripts can be run from any directory, for example:
 
 ```bash
-.venv/bin/python datasets/idsse/code/inspect_data.py
+.venv/bin/python scripts/inspect_idsse.py
 ```
 
 ### Git history note

@@ -9,6 +9,7 @@
 | **Professional** | Yes |
 | **Games (local)** | 7, the full release: 1. FC Köln vs FC Bayern München, VfL Bochum vs Bayer 04 Leverkusen, and 5 Fortuna Düsseldorf home games (vs Regensburg, Rostock, Nürnberg, St. Pauli, Kaiserslautern) |
 | **Tracking** | TRACAB Gen5 in-stadium multi-camera optical tracking, **25 Hz**. Positions really change every frame |
+| **`tracking_type`** | `stadium_optical` |
 | **All 22 players** | Yes: every player in every frame, all observed (the only exception is after two red cards) |
 | **Ball** | Yes, in every frame, with height (`z`), possession team and an in-play flag (ball in play 48–59% of the time) |
 | **Events** | Yes: official DFL events for all 7 games (1,363–1,715 per game) |
@@ -18,9 +19,9 @@
 
 ## Status
 
-- Downloaded: **yes**, into `raw/`
-- Inspected: **yes**. Findings are in [docs/DATASET_COMPARISON.md](../../docs/DATASET_COMPARISON.md) §2
-- Standardized: **not started**. `code/standardize.py` is a placeholder
+- Downloaded: **yes**, into `data/raw/idsse/`
+- Inspected: **yes**. Findings are in [docs/DATASET_COMPARISON.md](../DATASET_COMPARISON.md) §2
+- Standardized: **not started**. `src/converters/idsse.py` is a placeholder
 
 ## Quality notes
 
@@ -31,33 +32,32 @@
 - Event files include `Delete` entries that retract earlier events.
 - The provided speed (`S`) is in km/h, so divide by 3.6.
 - **5 of the 7 games involve Fortuna Düsseldorf.** Any split by game will put the same team and players on both sides unless it is designed carefully.
-- Not yet checked: whether +y points the way [DATA_FORMAT.md](../../docs/DATA_FORMAT.md) expects.
+- Not yet checked: whether +y points the way [DATA_FORMAT.md](../DATA_FORMAT.md) expects.
 
 ## Files
 
 ```text
-raw/            the 21 XML files, exactly as downloaded (git-ignored)
-cache/          Parquet cache written by the loader (git-ignored, safe to delete)
-standardized/   output in the common format (git-ignored)
-code/
-  idsse_loader.py   parse position XML into Parquet; read match information
-  inspect_data.py   per-game quality report (prints a table)
-  standardize.py    raw -> standardized format (not implemented yet)
+data/raw/idsse/            the 21 XML files, exactly as downloaded (git-ignored)
+data/cache/idsse/          Parquet cache written by the loader (git-ignored, safe to delete)
+data/standardized/idsse/   output in the common format (git-ignored)
+src/loaders/idsse.py       parse position XML into Parquet; read match information
+src/converters/idsse.py    raw -> standardized format (not implemented yet)
+scripts/inspect_idsse.py   per-game quality report (prints a table)
 ```
 
 Run from anywhere:
 
 ```bash
-.venv/bin/python datasets/idsse/code/idsse_loader.py    # parse all games once (~7 s)
-.venv/bin/python datasets/idsse/code/inspect_data.py    # quality report
+.venv/bin/python src/loaders/idsse.py       # parse all games once (~7 s)
+.venv/bin/python scripts/inspect_idsse.py   # quality report
 ```
 
 ## Getting the raw data
 
-Download the 21 XML files from figshare and put them directly in `raw/`:
+Download the 21 XML files from figshare and put them directly in `data/raw/idsse/`:
 
 ```text
-raw/DFL_02_01_matchinformation_<COMP>_<MATCH>.xml
-raw/DFL_03_02_events_raw_<COMP>_<MATCH>.xml
-raw/DFL_04_03_positions_raw_observed_<COMP>_<MATCH>.xml
+data/raw/idsse/DFL_02_01_matchinformation_<COMP>_<MATCH>.xml
+data/raw/idsse/DFL_03_02_events_raw_<COMP>_<MATCH>.xml
+data/raw/idsse/DFL_04_03_positions_raw_observed_<COMP>_<MATCH>.xml
 ```

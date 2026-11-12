@@ -1,8 +1,8 @@
 """Convert IDSSE raw files into the standardized game format (docs/DATA_FORMAT.md).
 
-    python datasets/idsse/code/standardize.py
+    python src/converters/idsse.py
 
-NOT IMPLEMENTED YET. Output goes to ``datasets/idsse/standardized/<game_id>/``.
+NOT IMPLEMENTED YET. Output goes to ``data/standardized/idsse/<game_id>/``.
 
 Known conversions, from inspecting the data:
   * Positions: already metres from the centre spot at 25 Hz; keep as is.

@@ -1,4 +1,4 @@
-"""Loader for the IDSSE / Sportec (DFL) Bundesliga dataset (``datasets/idsse/raw/``).
+"""Loader for the IDSSE / Sportec (DFL) Bundesliga dataset (``data/raw/idsse/``).
 
 Raw layout, three XML files per match, keyed by a DFL match id such as DFL-MAT-J03WMX:
 
@@ -10,10 +10,10 @@ Raw layout, three XML files per match, keyed by a DFL match id such as DFL-MAT-J
         Positions are centre-origin metres; TeamId is a club id, "referee" or "BALL".
 
 The 350-420 MB positions files are read line by line with regexes (a full XML
-parse is needlessly slow) and cached as Parquet in ``datasets/idsse/cache/``.
+parse is needlessly slow) and cached as Parquet in ``data/cache/idsse/``.
 Referees are skipped.
 
-    python datasets/idsse/code/idsse_loader.py     # parse all matches once (~7 s)
+    python src/loaders/idsse.py     # parse all matches once (~7 s)
 """
 
 from __future__ import annotations
@@ -28,9 +28,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-DATASET_DIR = Path(__file__).resolve().parents[1]
-DATA_ROOT = DATASET_DIR / "raw"
-CACHE_DIR = DATASET_DIR / "cache"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DATA_ROOT = REPO_ROOT / "data" / "raw" / "idsse"
+CACHE_DIR = REPO_ROOT / "data" / "cache" / "idsse"
 FPS = 25.0
 SECTIONS = {"firstHalf": 1, "secondHalf": 2, "firstHalfExtra": 3, "secondHalfExtra": 4}
 

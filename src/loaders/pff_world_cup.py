@@ -1,4 +1,4 @@
-"""Loader for the PFF FC 2022 FIFA World Cup dataset (``datasets/pff_world_cup/raw/``).
+"""Loader for the PFF FC 2022 FIFA World Cup dataset (``data/raw/pff_world_cup/``).
 
 Raw layout:
 
@@ -10,9 +10,9 @@ Raw layout:
 Only some matches have each auxiliary file, so everything except tracking is
 optional. Parsing one tracking file takes ~15 s, so each match is parsed once
 into two Parquet tables (players, ball) under ``cache_dir``
-(``datasets/pff_world_cup/cache/``).
+(``data/cache/pff_world_cup/``).
 
-    python datasets/pff_world_cup/code/pff_loader.py   # parse all matches once (~70 s)
+    python src/loaders/pff_world_cup.py   # parse all matches once (~70 s)
 
 Raw-data artifacts handled while parsing:
   * Frames are repeated verbatim when several game events attach to one frame.
@@ -37,9 +37,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-DATASET_DIR = Path(__file__).resolve().parents[1]
-DATA_ROOT = DATASET_DIR / "raw"
-CACHE_DIR = DATASET_DIR / "cache"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DATA_ROOT = REPO_ROOT / "data" / "raw" / "pff_world_cup"
+CACHE_DIR = REPO_ROOT / "data" / "cache" / "pff_world_cup"
 
 SIDES = {"home": 0, "away": 1}
 VISIBILITY = {"ESTIMATED": 0, "VISIBLE": 1}

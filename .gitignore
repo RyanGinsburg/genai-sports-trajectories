@@ -12,16 +12,10 @@ __pycache__/
 .vscode/
 .idea/
 
-# Datasets: raw files, loader caches and standardized output stay local.
-# Only each folder's README is tracked; see datasets/<name>/README.md.
-datasets/*/raw/*
-!datasets/*/raw/README.md
-datasets/*/standardized/*
-!datasets/*/standardized/README.md
-datasets/*/cache/
-
-# Old data location, in case it reappears in an old checkout
-/data/
+# Data: raw files, loader caches and standardized output stay local.
+# Only data/README.md is tracked. Layout: data/raw|cache|standardized/<dataset>/
+data/*
+!data/README.md
 
 # Dataset archives and generated data files, wherever they end up
 *.zip

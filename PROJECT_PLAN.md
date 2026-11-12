@@ -30,17 +30,25 @@ professional all-player tracking datasets.**
 
 1. **Find datasets.** Look for professional, full-pitch, all-player tracking data. Add each one to [docs/DATASET_LIST.md](docs/DATASET_LIST.md) once it has been inspected.
 2. **Tier them.** Tier 1 means all positions are observed, Tier 2 means broadcast-derived or estimated, Tier 3 means amateur or out of scope. The definitions are in `DATASET_LIST.md`. Tier 1 comes first.
-3. **Inspect each one.** Check frame rate, completeness, ball, events, coordinate conventions and quality problems. Record the findings in `datasets/<name>/README.md`.
-4. **Standardize each one** into the shared format in [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md), using that dataset's own `code/standardize.py`.
+3. **Inspect each one.** Check frame rate, completeness, ball, events, coordinate conventions and quality problems. Record the findings in `docs/datasets/<name>.md`.
+4. **Standardize each one** into the shared format in [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md), with that dataset's own converter, `src/converters/<name>.py`.
+
+Each dataset is handled by its own Claude Code session with the same prompt, in
+two phases with a review gate after each step:
+
+1. **Inspect and propose** (one match): report the fields, conventions and existing third-party loaders, and propose how the data maps onto the schema. *Wait for approval.*
+2. **Convert one match and validate** it with `scripts/validate_dataset.py`. *Wait for review of the validation report.*
+3. **Convert the remaining matches.**
 
 Done for each dataset means:
-- its README is complete,
-- every local game is in `standardized/`, with the REQUIRED files and fields,
+- `docs/datasets/<name>.md` is complete, including its validation results,
+- every local game is in `data/standardized/<name>/` with the REQUIRED files and fields, and passes validation,
 - the inventory is up to date.
 
 **Current state:**
 - IDSSE (Tier 1) and PFF World Cup (Tier 2) are downloaded and inspected.
 - Neither is standardized yet. IDSSE is next.
+- Metrica, Hammarby and Alfheim are about to be downloaded.
 - Whether to re-download the full 64-game PFF release is still open.
 
 Out of scope for Weeks 1–2: tokenization, models, train/test splits,

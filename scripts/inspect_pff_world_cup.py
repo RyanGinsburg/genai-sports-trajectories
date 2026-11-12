@@ -1,6 +1,6 @@
 """Inspect the PFF FC World Cup 2022 dataset.
 
-    python datasets/pff_world_cup/code/inspect_data.py [--out DIR]
+    python scripts/inspect_pff_world_cup.py [--out DIR]
 
 Sections printed:
   1. File coverage: which matches have tracking / metadata / rosters / events.
@@ -22,13 +22,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-import pff_loader as pff
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.loaders import pff_world_cup as pff  # noqa: E402
 
 FPS = 29.97
 MAX_PLAUSIBLE_SPEED = 12.0  # m/s; elite sprint peaks are ~10-11 m/s

@@ -1,6 +1,6 @@
 """Side-by-side comparison of the PFF World Cup and IDSSE Bundesliga datasets.
 
-    python datasets/compare_datasets.py
+    python scripts/compare_datasets.py
 
 Prints:
   1. Loading cost: raw size on disk, parse time, cache size.
@@ -25,11 +25,9 @@ import numpy as np
 import pandas as pd
 
 # Each dataset's code lives in its own folder; make both loaders importable.
-DATASETS_DIR = Path(__file__).resolve().parent
-sys.path[:0] = [str(DATASETS_DIR / "idsse" / "code"), str(DATASETS_DIR / "pff_world_cup" / "code")]
-
-import idsse_loader as idsse  # noqa: E402
-import pff_loader as pff  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.loaders import idsse  # noqa: E402
+from src.loaders import pff_world_cup as pff  # noqa: E402
 
 PFF_FPS, IDSSE_FPS = 29.97, idsse.FPS
 PFF_STRIDE_5HZ, IDSSE_STRIDE_5HZ = 6, 5  # 4.995 Hz and 5 Hz

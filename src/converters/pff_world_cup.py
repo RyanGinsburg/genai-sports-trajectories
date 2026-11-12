@@ -1,8 +1,8 @@
 """Convert PFF World Cup raw files into the standardized game format (docs/DATA_FORMAT.md).
 
-    python datasets/pff_world_cup/code/standardize.py
+    python src/converters/pff_world_cup.py
 
-NOT IMPLEMENTED YET. Output goes to ``datasets/pff_world_cup/standardized/<game_id>/``.
+NOT IMPLEMENTED YET. Output goes to ``data/standardized/pff_world_cup/<game_id>/``.
 
 Known conversions, from inspecting the data:
   * Positions: metres from the centre spot at 29.97 fps. Decide raw (updates

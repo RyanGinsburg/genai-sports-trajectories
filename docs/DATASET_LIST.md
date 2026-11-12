@@ -2,7 +2,7 @@
 
 A running list of every tracking dataset we have looked at. Each dataset gets an
 entry only once it has actually been inspected. Details are in each
-`datasets/<name>/README.md`.
+`docs/datasets/<name>.md`.
 
 ## Tiers
 
@@ -14,10 +14,12 @@ entry only once it has actually been inspected. Details are in each
 
 ## Summary
 
-| Dataset | Tier | Games (local) | FPS | All 22 observed | Ball | Events | Downloaded | Inspected | Standardized |
-|---|---|---|---|---|---|---|---|---|---|
-| [IDSSE](../datasets/idsse/README.md) | 1 | 7 | 25 | Yes | Yes | Yes | Yes | Yes | No |
-| [PFF World Cup 2022](../datasets/pff_world_cup/README.md) | 2 | 22 of 64 | 29.97 (~15 Hz real) | No (63% estimated) | Partial | 15 of 22 | Partial | Yes | No |
+| Dataset | Tier | Tracking type | Games (local) | FPS | All 22 observed | Ball | Events | Downloaded | Inspected | Standardized |
+|---|---|---|---|---|---|---|---|---|---|---|
+| [IDSSE](datasets/idsse.md) | 1 | `stadium_optical` | 7 | 25 | Yes | Yes | Yes | Yes | Yes | No |
+| [PFF World Cup 2022](datasets/pff_world_cup.md) | 2 | `broadcast` | 22 of 64 | 29.97 (~15 Hz real) | No (63% estimated) | Partial | 15 of 22 | Partial | Yes | No |
+
+**Next to download and inspect:** Metrica, Hammarby, Alfheim (Alfheim tracks one team only).
 
 ---
 
@@ -28,6 +30,7 @@ entry only once it has actually been inspected. Details are in each
 - **Competition:** Bundesliga + 2. Bundesliga, 2022/23
 - **Professional:** yes
 - **Games:** 7 (complete release; 5 are Fortuna Düsseldorf home games)
+- **Tracking type:** `stadium_optical`
 - **Full all-player tracking:** yes, in-stadium optical, all observed
 - **FPS:** 25
 - **Ball:** yes, every frame, with in-play flag
@@ -43,6 +46,7 @@ entry only once it has actually been inspected. Details are in each
 - **Competition:** FIFA Men's World Cup 2022
 - **Professional:** yes
 - **Games:** 22 local, of 64 released
+- **Tracking type:** `broadcast`
 - **Full all-player tracking:** no. Broadcast-derived; 63% of positions are estimated off-camera
 - **FPS:** 29.97 nominal; raw coordinates update ~15 Hz
 - **Ball:** partial (missing 35–47% of frames)
@@ -62,6 +66,7 @@ entry only once it has actually been inspected. Details are in each
 - Competition:
 - Professional:
 - Games:
+- Tracking type:     (stadium_optical / video_cv / wearable_sensor / broadcast / unknown)
 - Full all-player tracking:
 - FPS:
 - Ball:
