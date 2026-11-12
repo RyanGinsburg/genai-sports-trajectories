@@ -16,7 +16,7 @@ entry only once it has actually been inspected. Details are in each
 
 | Dataset | Tier | Tracking type | Games (local) | FPS | All 22 observed | Ball | Events | Downloaded | Inspected | Standardized |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [IDSSE](datasets/idsse.md) | 1 | `stadium_optical` | 7 | 25 | Yes | Yes | Yes | Yes | Yes | No |
+| [IDSSE](datasets/idsse.md) | 1 | `stadium_optical` | 7 | 25 | Yes | Yes | Yes | Yes | Yes | 7 of 7 |
 | [PFF World Cup 2022](datasets/pff_world_cup.md) | 2 | `broadcast` | 22 of 64 | 29.97 (~15 Hz real) | No (63% estimated) | Partial | 15 of 22 | Partial | Yes | No |
 
 **Next to download and inspect:** Metrica, Hammarby, Alfheim (Alfheim tracks one team only).
@@ -26,7 +26,7 @@ entry only once it has actually been inspected. Details are in each
 ## IDSSE
 
 - **Tier:** 1
-- **Status:** inspected; standardization not started
+- **Status:** standardized, 7 of 7 games (2 PASS, 5 WARN for position resets in the 2. Bundesliga games)
 - **Competition:** Bundesliga + 2. Bundesliga, 2022/23
 - **Professional:** yes
 - **Games:** 7 (complete release; 5 are Fortuna Düsseldorf home games)
