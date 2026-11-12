@@ -19,7 +19,7 @@ entry only once it has actually been inspected. Details are in each
 | [IDSSE](datasets/idsse.md) | 1 | `stadium_optical` | 7 | 25 | Yes | Yes | Yes | Yes | Yes | 7 of 7 |
 | [PFF World Cup 2022](datasets/pff_world_cup.md) | 2 | `broadcast` | 22 of 64 | 29.97 (~15 Hz real) | No (63% estimated) | Partial | 15 of 22 | Partial | Yes | No |
 | [Metrica sample data](datasets/metrica.md) | not assigned (professional status unverified) | `unknown` | 3 | 25 | Unknown (no gaps; motion smoother than TRACAB) | Partial (32–41% missing) | Yes | Yes | Yes | 3 of 3 |
-| [WCSF Groningen](datasets/wcsf_groningen.md) | 2 (proposed; pending decisions) | `unknown` (proposed; README: "optical") | 1 | 10 (from 25 Hz; 50% of rows source-interpolated) | Unknown (22 every frame, no gaps; each team in its own mirrored frame) | Yes (100% of frames, no z) | No | Yes | Yes | No (Phase 1 gate) |
+| [WCSF Groningen](datasets/wcsf_groningen.md) | 2 | `unknown` (README: "optical") | 1 | 10 (from 25 Hz; 50% of rows `interpolated` by the source) | Unknown (22 every frame, no gaps; y sign unconfirmed) | Yes (100% of frames, no z) | No | Yes | Yes | 1 of 1 |
 
 **Next to download and inspect:** Metrica, Hammarby, Alfheim (Alfheim tracks one team only).
 
@@ -75,8 +75,8 @@ entry only once it has actually been inspected. Details are in each
 
 ## WCSF Groningen
 
-- **Tier:** 2 proposed, pending decisions
-- **Status:** inspected (Phase 1, 2026-11-11); not converted, waiting at the Phase 1 gate
+- **Tier:** 2 (approved 2026-11-11)
+- **Status:** standardized, 1 of 1 game: 0 FAIL, 5 WARN (anonymized metadata). Uses schema proposals A and B from `data/schema-wcsf` (not merged). y sign UNCONFIRMED; consistent handedness of the team/half frames is proven
 - **Competition:** claimed Eredivisie (repo owner, GitHub issue #5); anonymized, unverified
 - **Professional:** claimed, unverified
 - **Games:** 1 (complete release)
@@ -87,7 +87,7 @@ entry only once it has actually been inspected. Details are in each
 - **Events:** none
 - **Possession:** per-frame `AliveFlag` and `PossessionFlag` (manual labels by SciSports, per the owner). `PossessionFlag` is a default `2` during dead ball
 - **Access / license:** GitHub (MatKempeGroningen/WCSF_SolutionRoom). No LICENSE file; the owner says "MIT" in an issue comment. Treated as internal use only
-- **Notes:** three substitution overlaps are not at identical coordinates (schema FAIL as frozen); substitutes' flags lead by one frame
+- **Notes:** de-mirrored by the converter. Original 25 Hz rows are `measured` and source midpoints `interpolated`. One row was dropped at each of three substitution overlaps that were not at identical coordinates. Dead-ball possession is carried forward (derived). Substitutes' flags lead by one frame, so flags are taken from starters
 
 ---
 

@@ -1,6 +1,6 @@
 # WCSF 2023 Solution Room (University of Groningen / SciSports)
 
-**Tier: proposed 2, pending decisions.** One professional match (claimed), all 22 players and the ball on every frame, but delivered at 10 Hz, with half of all rows interpolated by the source's resampling, each team in its own mirrored frame, and an absolute y direction that can only be weakly verified.
+**Tier 2 (approved 2026-11-11): converted with caveats.** One professional match (claimed), all 22 players and the ball on every frame, but delivered at 10 Hz, with half of all rows interpolated by the source's resampling, each team in its own mirrored frame, and a y sign that is **unconfirmed**.
 
 | | |
 |---|---|
@@ -21,9 +21,116 @@
 
 - Downloaded: **yes**, `data/raw/wcsf_groningen/WCSF_SolutionRoom-main.zip` (63,779,148 bytes, md5 `af26cb6789a718a7f1dd65f88ad0fc29`) and `issue_5.txt` (copy of GitHub issue #5). Unpacked to `data/cache/wcsf_groningen/` (`repo/` and `positions/`); `data/raw/` untouched
 - Inspected: **yes** (Phase 1, 2026-11-11). Throwaway scripts outside the repo; no `scripts/inspect_wcsf_groningen.py` yet
-- Standardized: **no** (stopped at the Phase 1 gate)
-- y-axis: **relative handedness verified** (all four team/half frames share one handedness). **Absolute direction only weakly supported** (§3)
-- Compared against: `docs/DATA_FORMAT.md` (frozen 2026-11-11), `src/schema.py`, `scripts/validate_dataset.py`, `src/anomalies.py` on `main` @ `3847098`
+- Standardized: **1 of 1** (2026-11-11). Validation: **0 FAIL, 5 WARN, 107 PASS** (the WARNs are the anonymized metadata fields). Stopped at the Phase 2 gate
+- y-axis: **sign UNCONFIRMED.** Consistent handedness of the four team/half frames is proven; the global sign rests on one weak test (54.4%, p = 0.16). Regression tests: `tests/test_wcsf_groningen_y_axis.py` and `tests/test_wcsf_groningen_conversion.py` (all pass)
+- Schema: uses proposals A and B from branch `data/schema-wcsf` (not merged); this branch is rebased on it
+- Phase 1 was compared against: `docs/DATA_FORMAT.md` (frozen 2026-11-11), `src/schema.py`, `scripts/validate_dataset.py`, `src/anomalies.py` on `main` @ `3847098`
+
+## Decisions (approved 2026-11-11)
+
+These override the Phase 1 proposals where they differ.
+
+| Topic | Decision |
+|---|---|
+| Inclusion | Convert with caveats, Tier 2 |
+| y direction | Kept as delivered. Notes say the y sign is **UNCONFIRMED** (one weak test, 54%, p = 0.16) and that consistent handedness across the four team/half frames is proven. Never called verified |
+| Substitution overlaps | Proposal C rejected; the 1 cm tolerance stays. On each of the 3 overlap frames, drop the row that breaks its own player's continuity with neighbouring frames; if equal, the outgoing player's last row. Frame, player and distance go in `notes` |
+| `quality_flag` | Proposal B approved as a wording clarification only: `interpolated` = any row not directly observed in the source's own data, whether we or the source made it, when identifiable. Original 25 Hz rows = `measured`, source midpoints = `interpolated` |
+| Resampling metadata | Proposal A approved as OPTIONAL fields `source_capture_fps`, `resampling`, `smoothing`. `tracking_fps_original` = 10.0 |
+| Dead-ball possession | Carry the last live possession forward, marked derived. Proposal D dropped. Frames before the first live possession get no possession row |
+| `speed` / `acceleration` | Source values kept with notes (trailing 1 s average, ~0.5 s lag, not comparable with other datasets), after confirming m/s against position differences |
+| License, type, competition, ID | Internal use only; `tracking_type` `unknown` (README says optical, vendor unverified); "Eredivisie" in `notes` only, attributed to the owner's reply in issue #5; `game_id` `wcsf_groningen_match1` |
+| Identification | No attempt to identify the match, teams or date |
+
+## Phase 2: conversion (2026-11-11)
+
+### Schema branch `data/schema-wcsf` (not merged)
+
+- **A:** optional metadata fields `source_capture_fps`, `resampling` and `smoothing` in `DATA_FORMAT.md` and `src/schema.py`. `tracking_fps_original` was not reworded.
+- **B:** wording of `quality_flag`, `measured` and `interpolated`. No new values, no code change.
+- Change-log entry added. The validator code is unchanged; it picks the new fields up from `src/schema.py`.
+
+Re-validation on that branch:
+
+| Dataset | Result | Change |
+|---|---|---|
+| IDSSE (7 games) | 0 FAIL: 2 PASS, 5 WARN | unchanged |
+| Metrica (3 games) | 0 FAIL: 11 WARN, 100 PASS each | unchanged |
+| WCSF Groningen (1 game) | 0 FAIL: 5 WARN, 107 PASS | new |
+| `tests/test_validate_dataset.py` | 7 of 7 pass | unchanged |
+
+Running the validator rewrote `data/standardized/{idsse,metrica}/validation_report.md`.
+
+### Conversion rules (`src/converters/wcsf_groningen.py`, `src/loaders/wcsf_groningen.py`)
+
+- **Loader:** reads both levels of ZIP in memory (nothing unpacked from `data/raw/`). Parquet cache at `data/cache/wcsf_groningen/positions.parquet`.
+- **Checks before converting.** The converter stops if any of these fail:
+  - exactly 100 ms steps with no duplicates;
+  - the away ball equals the home ball rotated by 180° on every frame;
+  - `speed` is m/s, and `acceleration` = speed(t) − speed(t − 1 s);
+  - the 1 cm / 0.5 cm grid pattern holds;
+  - starters agree on the flags on every frame;
+  - kick-off side and goalkeeper side agree in each period.
+- **Coordinates:** P1 home `(x, y)`, P1 away `(−x, −y)`, P2 home `(−x, −y)`, P2 away `(x, y)`. Rounded to 1 mm to remove float32 artefacts; the source resolution is 0.5 cm.
+- **Clock:** `timestamp = (timestamp_ms − first of period)/1000`, `frame = timestamp_ms/100`. `kickoff_offset_s` 0.0 and `period_start_basis` `first_tracked_frame` in both periods. P2's ball position at the start (0.66 m off the spot, moving at 13.8 m/s) is noted.
+- **`quality_flag`:**
+  - **Players:** `measured` when `(timestamp_ms − the player's first timestamp_ms) mod 200 = 0`. That gives 631,117 rows, 99.9997% on the 1 cm grid; 2 rows are off it. All other rows (631,114) are `interpolated`; 27.5% of those are on the 1 cm grid, as expected for midpoints.
+  - **Ball:** `measured` on even frames (100% on the grid), otherwise `interpolated`.
+- **Substitution overlaps.** All three by the approved rule were outgoing rows:
+
+| Frame (P2 t) | Team | Out → In | Apart | Deviation out / in | Dropped |
+|---|---|---|---|---|---|
+| 53454 (1609.9 s) | away | 893108 → 28307 | 0.146 m | 0.120 / 0.032 m | 893108's last row |
+| 56484 (1912.9 s) | home | 889444 → 891109 | 2.693 m | 0.018 / 0.020 m (equal within 1 cm) | 889444's last row |
+| 56740 (1938.5 s) | home | 890443 → 312022 | 0.239 m | 0.075 / 0.010 m | 890443's last row |
+
+  "Deviation" means the distance of the row from the linear extrapolation of that player's own two neighbouring rows.
+
+- **`speed` / `acceleration`:** source values. Speed is confirmed as m/s: it equals the trailing mean of 10 Hz position steps (median ratio 1.0000, median |difference| 9e-9 m/s over 1.26 M rows). The validator also finds provided/implied speed = 0.988.
+- **Ball:**
+  - x, y from home starters' rows, rotated like the home team.
+  - `in_play` = `AliveFlag` from starters (substitutes lead by one frame).
+  - `possession_team_id` = `PossessionFlag` on live frames, with the last live value carried forward over dead-ball frames (26,792 frames; the source value was `2` on 26,300 of them).
+  - `z` is null.
+  - Both periods start live, so every frame has a possession value.
+- **possession.csv:** 391 spells, `source = derived`.
+- **players.csv:** 27 players (22 starting). `name`, `jersey_number` and `position` are empty.
+- **Metadata:** as proposed in §10, plus `source_capture_fps` 25.0, `resampling` and `smoothing`. `competition` is absent; the claim is in `notes`.
+
+### Output and validation
+
+| | |
+|---|---|
+| tracking.parquet | 1,262,228 rows (1,262,231 − 3 dropped), 11 + 11 on every frame |
+| ball.parquet | 57,374 rows (every frame) |
+| possession.csv | 391 spells |
+| anomalies.csv | 0 position jumps, 132 frozen stretches (0.36% of player-time) |
+| Validator | **0 FAIL, 5 WARN** (`competition`, `season`, `date`, `home_team`, `away_team` missing), **107 PASS**. Includes: speed is m/s; direction matches goalkeepers in both periods; exactly 10 Hz with no gaps; ≤ 11 per team; no fields or columns outside the format |
+| Tests | `tests/test_wcsf_groningen_y_axis.py` 8/8, `tests/test_wcsf_groningen_conversion.py` 5/5 |
+
+What `tests/test_wcsf_groningen_y_axis.py` locks in:
+
+- the raw 180° relation between the two teams' frames;
+- the ball and tracking follow the documented rotation;
+- wide players switch stadium sides between halves;
+- all P2 substitutions are on one touchline;
+- the rotation beats an x-only flip;
+- the curl test still leans counter-clockwise (54.4%), so a global y flip would fail;
+- the notes say UNCONFIRMED.
+
+**PNGs** (`data/figures/wcsf_groningen/`, drawn by `scripts/plot_frame.py` from the standardized output; the Phase 1 preview PNGs were deleted):
+
+- `wcsf_groningen_match1_p1_t0000.00.png`: P1 kick-off. Ball on the spot, away kicking off, both teams in their own halves
+- `wcsf_groningen_match1_p2_t0000.00.png`: P2 kick-off. Home kicks off towards −x; the away team is entirely in its own half
+- `wcsf_groningen_match1_p1_t1500.00.png`, `wcsf_groningen_match1_p2_t1500.00.png`: mid-game, in play
+- `wcsf_groningen_match1_p2_t1912.90.png`: the 889444 → 891109 substitution frame after the drop. 11 home players; the incoming player is on the +y touchline
+
+```bash
+.venv/bin/python src/converters/wcsf_groningen.py          # ~3 s after the first (cached) load
+.venv/bin/python scripts/validate_dataset.py --dataset wcsf_groningen
+.venv/bin/python tests/test_wcsf_groningen_y_axis.py
+.venv/bin/python tests/test_wcsf_groningen_conversion.py
+```
 
 ## Summary of findings
 
@@ -401,7 +508,7 @@ Each needs the project lead's approval before it is made. An approved change mus
 
 ---
 
-## Decisions needed before Phase 2
+## Decisions needed before Phase 2 (Phase 1 text; answered, see "Decisions (approved 2026-11-11)" at the top)
 
 1. **Convert, convert with caveats, or park.** Recommendation: **convert with caveats**, as Tier 2.
 2. **y direction.** Accept "standard handedness as delivered" (relative handedness verified, global sign weakly supported) and record it in `notes` as not fully verified? Or park until the authors confirm the convention? Recommendation: accept with the caveat; add a regression test for the relative checks.
@@ -421,13 +528,13 @@ Each needs the project lead's approval before it is made. An approved change mus
 data/raw/wcsf_groningen/                     ZIP + issue_5.txt, exactly as downloaded (git-ignored)
 data/cache/wcsf_groningen/repo/              unpacked repo ZIP (git-ignored, safe to delete)
 data/cache/wcsf_groningen/positions/         unpacked half CSVs (git-ignored, safe to delete)
-data/figures/wcsf_groningen/                 Phase 1 PNGs (git-ignored), see below
+data/cache/wcsf_groningen/positions.parquet  loader cache (git-ignored, safe to delete)
+data/standardized/wcsf_groningen/            output + validation_report.md (git-ignored)
+data/figures/wcsf_groningen/                 PNGs from the standardized output (git-ignored)
+src/loaders/wcsf_groningen.py                parse the nested ZIPs into one DataFrame
+src/converters/wcsf_groningen.py             raw -> standardized format
+tests/test_wcsf_groningen_y_axis.py          de-mirroring / handedness regression test
+tests/test_wcsf_groningen_conversion.py      quality flags, overlaps, possession, speed, metadata
 ```
 
-**PNGs** were drawn by the unmodified `plot()` in `scripts/plot_frame.py`, pointed at a throwaway scratch preview with the proposed transform (not written to `data/standardized/`):
-
-- `wcsf_groningen_match1_PREVIEW_p1_t0000.00.png`: P1 kickoff, ball on the spot, away kicking off, both teams in their own halves
-- `wcsf_groningen_match1_PREVIEW_p2_t0000.00.png`: P2 kickoff, home kicking off
-- `wcsf_groningen_match1_PREVIEW_p1_t1500.00_inplay.png`, `…_p2_t1500.00_inplay.png`: mid-game
-- `wcsf_groningen_match1_PREVIEW_p2_t1912.90.png`: substitution overlap frame (12 home players; outgoing and incoming 2.7 m apart on the +y touchline)
-- `wcsf_groningen_match1_ASDELIVERED_p1_t0000.00.png`: P1 kickoff **without** the transform (both teams in their own frames), showing the mirroring
+The Phase 1 preview PNGs (drawn from a scratch transform) were replaced by the Phase 2 PNGs listed above.
