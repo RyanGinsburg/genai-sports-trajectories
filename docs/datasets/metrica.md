@@ -21,7 +21,7 @@
 
 - Downloaded: **yes**, `data/raw/metrica/sample-data-master.zip` (60.8 MB, md5 `261e970da209ef9a7fce9e198e6c8033`), not unpacked in the repo
 - Inspected: **yes** (Phase 1, 2026-11-11). Inspection used throwaway scripts outside the repo; no `scripts/inspect_metrica.py` yet
-- Standardized: **Game 1 of 3** (Phase 2, 2026-11-11), on `data/metrica` rebased onto `main` @ `4db3f84`. Validator: 1 FAIL caused by the validator itself (see "Phase 2" below), 10 WARN, 101 PASS. **Games 2 and 3 are waiting for approval**
+- Standardized: **3 of 3 games** (Game 1 committed in `54baa2b`; Games 2 and 3 on 2026-11-11, see "Games 2 and 3" below). Each game: 1 FAIL caused by the validator itself (event frames joined to ball rows; fix A routed to `data/shared-fixes`), 10 WARN, 101 PASS. **Re-validate once the fix is merged**
 - Compared against: `docs/DATA_FORMAT.md`, `src/schema.py`, `scripts/validate_dataset.py` and `src/anomalies.py` on `main` @ `4db3f84`
 
 ## Decisions (approved 2026-11-11)
@@ -70,9 +70,21 @@ The format changes proposed after Phase 1 (`id_scope`, a kick-off offset, ball h
 - **Warning count in notes:** identical positions of two players on 7,031 frames (7,761 pairs; the 6 substitution overlaps excluded). Not deduplicated.
 - **Clipping in notes:** 734 y values of 6 players exactly at −0.05 / 1.05.
 
-### New finding: straight-line motion
+### Straight-line motion, compared with IDSSE (corrected 2026-11-11)
 
-52% of moving player steps (and 60% of ball steps) in Game 1 lie on an exactly straight, constant-velocity line within the source's 5-decimal rounding. Real per-frame measurements almost never do that. The straight stretches are irregular (no fixed keyframe rate, no frame phase), so they look like source-side interpolation or smoothing between observations. This is unconfirmed and not marked by the source, so `quality_flag` stays empty and it is recorded in `notes`. **This matters for later movement tokenization:** a large share of Metrica's frame-to-frame motion may be produced by the source rather than observed.
+**Phase 2 overstated this.** The first figure (52% of moving player steps and 60% of ball steps "exactly straight" in Game 1) used a tolerance of Metrica's 5-decimal rounding: about 3 mm, or ≈ 2 m/s² of acceleration at 25 Hz. Smooth human motion meets that test often, so the figure is not evidence of interpolation by itself.
+
+**A fair comparison** recomputes the statistic on both datasets' standardized output (read-only), with positions on IDSSE's 1 cm integer grid. It counts moving steps (> 1 m/s) whose next step continues exactly straight at constant speed (second difference = 0 cm):
+
+| | IDSSE / TRACAB (7 games) | Metrica G1 | G2 | G3 |
+|---|---|---|---|---|
+| Players, exactly straight on a 1 cm grid | 12.7–13.0% | **23.0%** | **22.6%** | **21.9%** |
+| Ball, exactly straight on a 1 cm grid | 3.4–5.0% | **22.0%** | **21.5%** | **21.8%** |
+| Players, \|second difference\| ≤ 1 cm (≤ 6.25 m/s²) | 48–49% | 71% | — | — |
+
+The same test at each source's own rounding limit is not informative. IDSSE's limit is 2 cm (12.5 m/s²), and 87% of its player steps pass it.
+
+**Conclusion:** on a common grid, Metrica's players move in exactly straight lines about **1.7–1.8×** as often as IDSSE's, and its ball **about 4–6×** as often. The pattern is consistent across all three Metrica games. Measured against our only reference (TRACAB), Metrica's motion is unusually smooth. The data cannot tell whether that comes from source-side smoothing or interpolation (the straight stretches have no fixed keyframe rate) or simply from less measurement noise. It is recorded per game in `notes` and not marked in `quality_flag`. **This matters for movement tokenization:** small-scale motion statistics will differ between the two sources for reasons that may come from processing, not play. IDSSE is a single reference provider, so "unusual" means "unusual compared with TRACAB".
 
 ### Validation (`scripts/validate_dataset.py`, shared, unmodified)
 
@@ -130,12 +142,54 @@ All are consistent with the merged format, except where a proposal is listed.
 | 22, 23 | License, officials | ✓ |
 | new | `anomalies.csv` | shared `src/anomalies.py` ✓ |
 
-### Proposed changes to shared files (not made)
+### Proposed changes to shared files (approved 2026-11-11; routed to the IDSSE agent on `data/shared-fixes`, not made here)
 
 - **A. `scripts/validate_dataset.py` `check_events`:** check event frames against `tracking.parquet` (period, frame), not ball rows. As written, any dataset with untracked-ball frames fails this check.
 - **B. `scripts/validate_dataset.py` `check_ball`:** when `in_play` is entirely null, use the branch without an in-play split. For Game 1 that would give 154 jumps > 50 m/s over all steps (≈ 0.18%, WARN) instead of "0 live / 154 dead".
 - **C. `scripts/plot_frame.py`:** guard the title's in-play text with `pd.notna(r.in_play)`. `bool(pd.NA)` raises when `in_play` is null.
 - **D. `docs/DATA_FORMAT.md` players.csv `player_id`:** the fallback `<game_id>_<home/away>_<jersey>` could read "…_<jersey or the source's per-game player label>". Metrica uses anonymized labels, not jerseys. Wording only.
+
+---
+
+## Games 2 and 3 (2026-11-11)
+
+### Game 3 (EPTS) conversion rules
+
+These are in addition to the Game 1 rules.
+
+- **IDs:** players `metrica_sample_game_3_<P-id>` (e.g. `…_P3578`); `source_player_id` = the P-id. Teams `…_home` = local `FIFATMA`, `…_away` = visiting `FIFATMB`. `id_scope` = `game`, because nothing shows the P-ids hold across games.
+- **players.csv:** `starting` = listed in the first `DataFormatSpecification` (frames 1–69661), the source's starting 22. `position` = `position_type` as given. `name` and `jersey_number` are empty: "Player 11" / `ShirtNumber` 11 are anonymized labels, numbered 1–17 and 18–35 contiguously across the teams.
+- **Segments:** each of the 11 segments lists the 22 players on the pitch for its frame range, and a player has rows only in their segments. That gives 13 substitutions (3 at half-time, 10 in play). Exactly 11 per team on every frame, with no overlap frames.
+- **Track handover:** at the 10 in-play changes the incoming player starts within 0.11 m of the outgoing player's last position, so the source hands the track over. Nine happen at the bench touchline. **One (frame 110299, P3594 → P3699) happens in open play at (2.7, −6.5) m.** It is kept as delivered and noted.
+- **Direction:** kick-off positions, goalkeeper side and the EPTS `attack_direction_first_half` all agree (the converter stops otherwise). Home attacks −x in P1 and +x in P2.
+- **Metadata:** `score` = `0:2` (from the EPTS metadata). The placeholder values (Competition "Demo", team names "Team A"/"Team B", file name, session start 2019-02-21 03:30 UTC) are recorded in `notes`, not in fields; `date` is empty.
+- **Events:** from the JSON; `source_event_id` = `index`; subtypes (null, object or list) are stored as a list of names.
+
+### Results per game
+
+| | Game 1 | Game 2 | Game 3 |
+|---|---|---|---|
+| Format | CSV | CSV | EPTS + JSON |
+| Tracking rows / players | 3,190,138 / 28 | 3,105,436 / 26 | 3,162,742 / 35 |
+| Starters | 22 (frame 1) | 22 (frame 1) | 22 (first EPTS segment) |
+| Substitutions | 6 (1-frame overlap, identical coordinates) | 4 (same) | 13 (3 at half-time; segment handover) |
+| `home_attacks_positive_x` P1 / P2 | true / false | false / true | false / true |
+| `kickoff_offset_s` P1 / P2 | 0.0 / 34.64 | 2.0 / 2.0 | 14.4 / 17.12 |
+| Ball at the kick-off frame | P1 **9.0 m** off-centre (kick-off before tracking starts); P2 0.6 m | 0.3 m / 0.4 m | 0.9 m / 0.1 m |
+| Ball untracked before the kick-off | P2: all 866 frames | 50 / 50 frames | 360 / 428 frames |
+| Ball rows (share of frames) | 88,251 (60.9%) | 83,272 (59.0%) | 97,436 (67.8%) |
+| Events (on ball-less frames → validator FAIL) | 1,745 (30) | 1,935 (32) | 3,620 (12) |
+| Clipping at −0.05 / 1.05 | 734 y values, 6 players | 11 x + 1,023 y values, 5 players | none |
+| Identical positions (frames / pairs) | 7,031 / 7,761 | 5,634 / 6,773 | 6,774 / 7,257 |
+| **Frozen player-time** | **0.32%** (6.7 of 2,127 player-min) | **0.23%** (4.8 of 2,070) | **0.29%** (6.2 of 2,108) |
+| **Anomalies: jumps > 50 m/s / frozen ≥ 1 s** | **20 / 122** | **75 / 58** | **2 / 18** |
+| Player jumps > 12 m/s (share, max) | 434 (0.014%, 557 m/s) | 1,073 (0.035%, 182 m/s) | 763 (0.024%, 53 m/s) |
+| Straight steps on a 1 cm grid (players / ball) | 23.0% / 22.0% | 22.6% / 21.5% | 21.9% / 21.8% |
+| Validator | 1 FAIL (fix A), 10 WARN, 101 PASS | same | same |
+
+The WARNs are the same 10 categories in every game: five metadata fields missing (anonymized source), no `speed`, jumps > 12 m/s, jumps > 50 m/s, ball tracked on 59–68% of frames, and 5 / 10 / 12 events slightly off the pitch. The y-axis test passes on all three games; events lie a median 0.33 / 0.34 / 0.00 m from the acting player (32.7 / 36.6 / 38.6 m if mirrored). In Game 3 the events sit exactly on the tracked player.
+
+**PNGs** (`data/figures/metrica/`): the kick-off and t = 1500 s of both periods for each game. Game 2 P1 / P2 and Game 3 P2 show clean kick-off shapes with the ball at the centre spot. In Game 3 P1 the ball is 0.9 m from the centre and both teams are in their own halves. They were rendered with the unmodified `plot()` on a scratch copy without the null `in_play` column, until fix C is merged.
 
 ## Summary of findings
 
@@ -386,10 +440,10 @@ Items that **need your decision** are in bold.
 
 ```text
 data/raw/metrica/sample-data-master.zip   the GitHub archive, exactly as downloaded (git-ignored, read only)
-data/standardized/metrica/                output + validation_report.md (git-ignored); Game 1 only so far
+data/standardized/metrica/                output for all 3 games + validation_report.md (git-ignored)
 data/figures/metrica/                     PNGs from scripts/plot_frame.py (git-ignored)
 src/loaders/metrica.py                    parse CSV (Games 1-2) and EPTS (Game 3) straight from the zip
-src/converters/metrica.py                 raw -> standardized format (CSV games; Game 3 not yet)
+src/converters/metrica.py                 raw -> standardized format, all 3 games
 tests/test_metrica_y_axis.py              y-direction regression test
 ```
 
@@ -397,7 +451,7 @@ No cache is needed: the loader reads the zip in ~1 s per game.
 
 ```bash
 .venv/bin/python src/loaders/metrica.py                    # summary of all 3 games
-.venv/bin/python src/converters/metrica.py --game 1        # ~35 s
+.venv/bin/python src/converters/metrica.py --game 1 --game 2 --game 3   # ~30 s per game
 .venv/bin/python scripts/validate_dataset.py --dataset metrica
 .venv/bin/python tests/test_metrica_y_axis.py
 ```
