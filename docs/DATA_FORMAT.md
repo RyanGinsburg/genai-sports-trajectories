@@ -1,9 +1,20 @@
 # Standardized game format
 
-> **DRAFT — not frozen.** This version includes the conventions approved during
-> the IDSSE conversion. It stays a draft until the Metrica conversion confirms it
-> fits a second source. Until then, any dataset that doesn't fit should propose a
-> change rather than work around it.
+> **FROZEN — 2026-11-11.** Validated against two converted datasets with no
+> schema changes beyond those already merged (`main` @ `2a6b8a6`):
+>
+> | Dataset | Games | `tracking_type` | `id_scope` | Validator result |
+> |---|---|---|---|---|
+> | IDSSE (DFL Bundesliga / 2. Bundesliga) | 7 | `stadium_optical` | `global` | 0 FAIL (2 PASS, 5 WARN) |
+> | Metrica sample data | 3 | `unknown` | `game` | 0 FAIL (3 WARN) |
+>
+> **Changing the frozen schema:** any change to this document or `src/schema.py`
+> (new, removed or renamed fields, changed status, types, allowed values or
+> conventions) needs the project lead's approval **before** it is made. The same
+> change must then update `src/schema.py`, re-run `scripts/validate_dataset.py` on
+> **every** converted dataset (and re-convert any that the change affects), and
+> add an entry to the change log at the end of this file. A dataset that doesn't
+> fit proposes a change; it never works around the schema.
 
 Every dataset has its own raw format (`data/raw/<dataset>/`) and its own
 converter (`src/converters/<dataset>.py`), but its standardized output must
@@ -11,8 +22,8 @@ follow this format. Code written later (tokenization, models) reads only this
 format, never a dataset's raw files. `src/schema.py` holds the same rules in a
 form code can use. This document is authoritative, so keep the two in sync.
 
-A converter that needs something the format doesn't cover should propose a
-change (and update this file once approved) rather than quietly diverge from it.
+A converter that needs something the format doesn't cover proposes a change
+under the rule above, rather than quietly diverging from it.
 
 Each column and file is marked:
 
@@ -287,7 +298,17 @@ definitions are identical everywhere. `metadata.json` `notes` states the counts.
 | Frame 0 | Never assumed to be the kickoff; `period_start_basis` says what it is |
 | Player IDs | `id_scope` (required) says whether IDs hold across games |
 
-## Still open
+## Known open points
 
-- PFF World Cup: use raw (~15 Hz real updates) or smoothed (uses future frames) coordinates.
-- Whether a common vocabulary for `event_type` is needed, or source types in snake_case are enough.
+Not decided at the freeze. Each would need the approval process above if it
+changes the schema.
+
+- **Shared event vocabulary:** `event_type` (and `outcome`) are still source types in snake_case; IDSSE and Metrica use different names for similar events.
+- **Event end time and receiver** (raised by Metrica): kept in `source_event_qualifiers` for now; optional `events.csv` columns (`end_frame`, end timestamp, `receiver_player_id`) were proposed but not decided.
+- **PFF World Cup** (dataset choice, not a schema change): use raw (~15 Hz real updates) or smoothed (uses future frames) coordinates.
+
+## Change log
+
+| Date | Change | Approved | Validated against |
+|---|---|---|---|
+| 2026-11-11 | Frozen | Project lead | IDSSE (7 games), Metrica (3 games): 0 FAIL |
