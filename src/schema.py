@@ -77,6 +77,11 @@ METADATA = {
     "optional": {
         "score": (str,),
         "venue": (str,),
+        # Source-side processing before delivery (we never resample or smooth).
+        # tracking_fps_original stays the delivered rate.
+        "source_capture_fps": (int, float),
+        "resampling": (dict,),
+        "smoothing": (str,),
     },
 }
 

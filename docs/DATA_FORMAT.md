@@ -107,6 +107,9 @@ One JSON object per game.
 | `citation` | PREFERRED | Paper or dataset citation the license asks for |
 | `notes` | PREFERRED | **List of strings.** Anything a user of the data must know that the columns don't show, for example: only one team is tracked; officials were dropped; event retractions that couldn't be applied; the basis for `quality_flag`; what possession means; units or clipping of source values |
 | `score`, `venue` | OPTIONAL | Free form |
+| `source_capture_fps` | OPTIONAL | Rate at which the source originally captured the tracking, when the source itself delivered it resampled to a different rate (`tracking_fps_original` is then the delivered rate), e.g. `25.0` |
+| `resampling` | OPTIONAL | Object describing resampling **done by the source** before delivery, e.g. `{"from_hz": 25.0, "to_hz": 10.0, "method": "linear interpolation"}`. We never resample |
+| `smoothing` | OPTIONAL | Free-text description of smoothing **done by the source** (of positions or of derived values such as `speed`), including what could be checked in the data. We never smooth |
 
 Example (abridged):
 
@@ -177,7 +180,7 @@ on the pitch.
 | `team_id` | REQUIRED | string | |
 | `x`, `y` | REQUIRED | float | Metres, per the conventions above |
 | `speed` | PREFERRED | float | **m/s.** Use the source's own value if it has one, converted to m/s |
-| `quality_flag` | PREFERRED | string | One of the values below, only as the source marks them. Leave empty if the source gives no indication. Missing positions have no row at all |
+| `quality_flag` | PREFERRED | string | One of the values below, as the source marks them or, for `interpolated`, as identifiable from the source's documented processing (basis in `notes`). Leave empty if there is no indication. Missing positions have no row at all |
 | `frame` | OPTIONAL | int | The source frame number, for tracing rows back to raw data |
 | `acceleration` | OPTIONAL | float | m/s². Note any source clipping in `notes` |
 | `orientation` | OPTIONAL | float | Body orientation in radians, if the source has it |
@@ -186,9 +189,9 @@ on the pitch.
 
 | Value | Meaning |
 |---|---|
-| `measured` | Source-observed, not interpolated by us. **This makes no claim about accuracy.** It may be applied to a whole dataset when the source describes its feed as observed; record the basis in `notes` |
+| `measured` | Source-observed: directly observed in the source's own data, not interpolated by us. **This makes no claim about accuracy.** It may be applied to a whole dataset when the source describes its feed as observed; record the basis in `notes` |
 | `estimated` | Inferred by the source rather than observed, e.g. PFF's off-camera positions |
-| `interpolated` | Gap-filled by the source between observations |
+| `interpolated` | Any row not directly observed in the source's own data (gap-filled or resampled between observations), whether we or the source made it, when identifiable. Record how it was identified in `notes` |
 
 Rows are sorted by `period`, `timestamp`, `player_id`.
 
@@ -285,8 +288,8 @@ definitions are identical everywhere. `metadata.json` `notes` states the counts.
 | Playing direction | Not normalized; recorded per period in `metadata.json` |
 | Frame rate | Original rate kept; no resampling to a common rate |
 | Period clock | Zero at each period's first tracking frame; earlier events keep negative times; between-period events go to the following period |
-| Smoothing / gap filling | None added by us. Source-provided smoothed or estimated values are kept only with a `quality_flag` |
-| `measured` | Source-observed, not interpolated by us; no accuracy claim |
+| Smoothing / gap filling | None added by us. Source-provided smoothed or estimated values are kept only with a `quality_flag`; source-side resampling and smoothing are described in the optional metadata fields `resampling` / `smoothing` |
+| `measured` | Source-observed, not interpolated by us; no accuracy claim. Rows identifiably interpolated by the source are `interpolated` |
 | Pitch size | Coordinates are not rescaled to a standard pitch; the real size goes in `metadata.json` |
 | Officials | Dropped; noted in `notes` |
 | Possession | Last team in possession, including dead-ball time |
@@ -312,3 +315,4 @@ changes the schema.
 | Date | Change | Approved | Validated against |
 |---|---|---|---|
 | 2026-11-11 | Frozen | Project lead | IDSSE (7 games), Metrica (3 games): 0 FAIL |
+| 2026-11-11 | (A) New OPTIONAL metadata fields `source_capture_fps`, `resampling`, `smoothing`, describing source-side resampling and smoothing. (B) Wording clarification of `quality_flag`: `interpolated` = any row not directly observed in the source's own data, whether we or the source made it, when identifiable; `measured` reworded to match. No new allowed values, no column changes. Raised by WCSF Groningen (10 Hz resampled from 25 Hz by the source) | Project lead | see the `data/schema-wcsf` branch report |
