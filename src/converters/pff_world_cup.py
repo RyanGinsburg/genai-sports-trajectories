@@ -7,7 +7,7 @@ NOT IMPLEMENTED YET. Output goes to ``data/standardized/pff_world_cup/<game_id>/
 Known conversions, from inspecting the data:
   * Positions: metres from the centre spot at 29.97 fps. Decide raw (updates
     ~15 Hz) vs smoothed (centred, uses future frames) before writing.
-  * ``visibility`` VISIBLE / ESTIMATED -> ``quality_flag`` observed / estimated.
+  * ``visibility`` VISIBLE / ESTIMATED -> ``quality_flag`` measured / estimated.
   * Duplicate frames are already dropped by the loader.
   * IDs: player IDs exist for only some games; otherwise use
     ``<game_id>_<home/away>_<jersey>``.

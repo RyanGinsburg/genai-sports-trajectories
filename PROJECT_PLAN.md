@@ -47,7 +47,7 @@ Done for each dataset means:
 
 **Current state:**
 - IDSSE (Tier 1) and PFF World Cup (Tier 2) are downloaded and inspected.
-- Neither is standardized yet. IDSSE is next.
+- IDSSE: all 7 games standardized and validated (5 WARN: position resets in the 2. Bundesliga games). PFF not standardized yet.
 - Metrica, Hammarby and Alfheim are about to be downloaded.
 - Whether to re-download the full 64-game PFF release is still open.
 

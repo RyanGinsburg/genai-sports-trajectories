@@ -17,9 +17,14 @@ sessions may be working on other datasets at the same time.
 | Standardized output | `data/standardized/<dataset>/<game_id>/` |
 | Converter | `src/converters/<dataset>.py` (one file per dataset; shared helpers in `src/converters/common.py` only once two converters need them) |
 | Our own raw parsers | `src/loaders/<dataset>.py` (IDSSE and PFF already have one) |
+| Schema in code | `src/schema.py`: column lists, allowed values and the coordinate convention from `docs/DATA_FORMAT.md`. Used by converters and the validator; keep it in sync with the doc |
 | Validator | `scripts/validate_dataset.py`: one script for all datasets, run as `--dataset <name> [--game <game_id>]` |
 | Validation report | `data/standardized/<dataset>/validation_report.md` (generated), plus a short summary in the dataset's notes |
 | Inspection scripts | `scripts/inspect_<dataset>.py` |
+| Frame plots | `scripts/plot_frame.py --dataset <name> --game <game_id> --period P --timestamp T`, written to `data/figures/<dataset>/` (git-ignored) |
+| Tests | `tests/test_<dataset>_*.py`, runnable with plain `.venv/bin/python` (pytest isn't installed) |
+| Anomalies | `src/anomalies.py` writes the optional `anomalies.csv` (jumps > 50 m/s, frozen ≥ 1 s) from standardized tracking. Every converter should call it; never "fix" tracking instead |
+| Validator tests | `tests/test_validate_dataset.py`: rerun after any validator change; all cases must stay caught |
 | Dataset notes | `docs/datasets/<dataset>.md`: source, license, tracking type, conventions, quality notes, status. Copy the structure of `docs/datasets/idsse.md` |
 | Inventory | Update the dataset's row and entry in `docs/DATASET_LIST.md` |
 
@@ -30,6 +35,7 @@ sessions may be working on other datasets at the same time.
 - **Never modify, move, rename or delete anything in `data/raw/`.** If an archive needs unpacking, unpack it to `data/cache/<dataset>/`.
 - **Never commit anything under `data/`.** `.gitignore` already excludes it; don't override that with `git add -f`.
 - The output schema is [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md). Every dataset uses the same schema. If a dataset doesn't fit it, propose the change to the user; once approved, update `DATA_FORMAT.md` itself. Never let one converter quietly diverge.
+- **Phase 1 of every dataset must check the y-axis direction against evidence that doesn't depend on the coordinates themselves,** because `scripts/validate_dataset.py` cannot detect a mirrored y-axis: a converter that flips y consistently passes every check. Usable evidence includes the left/right side of throw-ins or wing play in the events, the left- or right-sided positions of known players (e.g. left back), or provider documentation confirmed by one of those. Record how it was checked in `docs/datasets/<dataset>.md`, and add a regression test like `tests/test_idsse_y_axis.py` once the converter exists.
 - Don't invent missing values, player identities or events. Missing positions have no row; source-estimated or interpolated ones are kept and flagged in `quality_flag`.
 - Keep source IDs and provenance (`source_*` columns, `frame`).
 - The approval gates in the dataset prompt are real stops: end the turn and wait for the user.
@@ -46,7 +52,12 @@ never raw files.
 
 - Use the repo venv: `.venv/bin/python`, `.venv/bin/pip`. Python 3.14.
 - Scripts must run from any directory: put the repo root on `sys.path` (see `scripts/inspect_idsse.py`) and import as `from src.loaders import idsse`.
-- Third-party loaders (kloppy, floodlight, etc.) are not installed yet. If you use one, pin the exact version in `requirements.txt`.
+- Third-party loaders (kloppy, floodlight, etc.) are not installed. If you use one, pin the exact version in `requirements.txt`. floodlight and fast-forward-football don't install on Python 3.14 (checked 2026-11-11).
+- **If you use kloppy for a dataset, check its output against the raw files** before relying on it, specifically:
+  - **invented values:** kloppy can write `0` for missing coordinates, and can assign a default team when the source has no possession value. Missing must stay missing;
+  - **units:** e.g. its Sportec loader leaves speed in km/h. Every speed in our output must be m/s.
+
+  The IDSSE check is described in `docs/datasets/idsse.md`.
 - Large tables are Parquet (pyarrow). Small tables are CSV.
 
 ## Git
