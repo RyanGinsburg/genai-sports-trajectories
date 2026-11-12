@@ -23,7 +23,7 @@
 - Inspected: **yes** (Phase 1, 2026-11-11). Throwaway scripts outside the repo; no `scripts/inspect_wcsf_groningen.py` yet
 - Standardized: **1 of 1** (2026-11-11). Validation: **0 FAIL, 5 WARN, 107 PASS** (the WARNs are the anonymized metadata fields). Stopped at the Phase 2 gate
 - y-axis: **sign UNCONFIRMED.** Consistent handedness of the four team/half frames is proven; the global sign rests on one weak test (54.4%, p = 0.16). Regression tests: `tests/test_wcsf_groningen_y_axis.py` and `tests/test_wcsf_groningen_conversion.py` (all pass)
-- Schema: uses proposals A and B from branch `data/schema-wcsf` (not merged); this branch is rebased on it
+- Schema: uses proposals A and B (`DATA_FORMAT.md` change log, 2026-11-11), from branch `data/schema-wcsf`, merged into `main` locally before this branch
 - Phase 1 was compared against: `docs/DATA_FORMAT.md` (frozen 2026-11-11), `src/schema.py`, `scripts/validate_dataset.py`, `src/anomalies.py` on `main` @ `3847098`
 
 ## Decisions (approved 2026-11-11)
@@ -44,7 +44,7 @@ These override the Phase 1 proposals where they differ.
 
 ## Phase 2: conversion (2026-11-11)
 
-### Schema branch `data/schema-wcsf` (not merged)
+### Schema branch `data/schema-wcsf` (merged into `main` locally before this branch)
 
 - **A:** optional metadata fields `source_capture_fps`, `resampling` and `smoothing` in `DATA_FORMAT.md` and `src/schema.py`. `tracking_fps_original` was not reworded.
 - **B:** wording of `quality_flag`, `measured` and `interpolated`. No new values, no code change.
@@ -74,7 +74,7 @@ Running the validator rewrote `data/standardized/{idsse,metrica}/validation_repo
 - **Coordinates:** P1 home `(x, y)`, P1 away `(−x, −y)`, P2 home `(−x, −y)`, P2 away `(x, y)`. Rounded to 1 mm to remove float32 artefacts; the source resolution is 0.5 cm.
 - **Clock:** `timestamp = (timestamp_ms − first of period)/1000`, `frame = timestamp_ms/100`. `kickoff_offset_s` 0.0 and `period_start_basis` `first_tracked_frame` in both periods. P2's ball position at the start (0.66 m off the spot, moving at 13.8 m/s) is noted.
 - **`quality_flag`:**
-  - **Players:** `measured` when `(timestamp_ms − the player's first timestamp_ms) mod 200 = 0`. That gives 631,117 rows, 99.9997% on the 1 cm grid; 2 rows are off it. All other rows (631,114) are `interpolated`; 27.5% of those are on the 1 cm grid, as expected for midpoints.
+  - **Players:** `measured` when `(timestamp_ms − the player's first timestamp_ms) mod 200 = 0`. In the source that is 631,117 rows, 99.9997% on the 1 cm grid (2 rows are off it). All other rows (631,114) are `interpolated`; 27.5% of those are on the 1 cm grid, as expected for midpoints. **In `tracking.parquet`, after the 3 overlap drops (all three were `measured` rows): 631,114 `measured` + 631,114 `interpolated` = 1,262,228.**
   - **Ball:** `measured` on even frames (100% on the grid), otherwise `interpolated`.
 - **Substitution overlaps.** All three by the approved rule were outgoing rows:
 
@@ -369,7 +369,7 @@ Derived per team and fully determined by the two flags plus a transition label: 
 
 - Rows at `(timestamp_ms − player's first timestamp_ms) mod 200 = 0` are **original 25 Hz samples** (multiples of 200 ms are also multiples of 40 ms): 99.996% of their x and y values are on the 1 cm grid.
 - The other rows are **midpoints of two 25 Hz samples** (at +80 and +120 ms): all are on a 0.5 cm grid, and only ≤ 30% are on the 1 cm grid (what you'd expect from averaging two cm values). They are *not* the mean of their 10 Hz neighbours (27%), so they come from the 25 Hz data, not from 5 Hz.
-- **Rows: 631,117 original, 631,114 interpolated (50.0%).** The ball follows the same pattern on the match grid.
+- **Source rows: 631,117 original, 631,114 interpolated (50.0%).** The converted `tracking.parquet` has 631,114 + 631,114 after the 3 overlap drops. The ball follows the same pattern on the match grid.
 - **No smoothing of positions is detectable.** Smoothed positions would not stay exactly on the 1 cm grid on every original sample. If smoothing was applied, it was before the 1 cm rounding (i.e. by the original provider), and the noise level below suggests it was weak. The README's "smoothed" is fully explained by the 1 s trailing `speed` window.
 
 ### Straight-line motion (same method as the Metrica report)

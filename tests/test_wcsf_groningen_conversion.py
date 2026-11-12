@@ -44,6 +44,10 @@ def test_quality_flags():
     assert 0.49 < m.mean() < 0.51, f"measured share {m.mean():.3f}"
     cm = on_cm(TR.x.to_numpy()) & on_cm(TR.y.to_numpy())
     assert cm[m].mean() > 0.999 and cm[~m].mean() < 0.4, (cm[m].mean(), cm[~m].mean())
+    n_m, n_i = int(m.sum()), int((~m).sum())
+    assert n_m + n_i == len(TR)
+    note = next(n for n in META["notes"] if n.startswith("Tracking delivered at 10 Hz"))
+    assert f"{n_m:,} measured + {n_i:,} interpolated = {len(TR):,}" in note, "notes carry stale flag counts"
     bm = BALL.quality_flag == "measured"
     assert (bm == (BALL.frame % 2 == 0)).all(), "ball measured frames are not the even 100 ms frames"
 

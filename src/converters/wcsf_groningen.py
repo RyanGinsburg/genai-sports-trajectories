@@ -287,6 +287,7 @@ def kickoff_facts(ball: pd.DataFrame) -> dict[int, dict]:
 
 def build_metadata(first, last, dirs, facts) -> dict:
     q, b, k, a = facts["quality"], facts["ball"], facts["kickoff"], facts["anomalies"]
+    tq = facts["tracking_flags"]  # counts in tracking.parquet, i.e. after the overlap drops
     drops = "; ".join(f"P{d['period']} frame {d['frame']} ({d['team']}): {d['outgoing']} -> {d['incoming']} "
                       f"{d['distance_m']} m apart, deviation outgoing {d['dev_outgoing_m']} m / incoming "
                       f"{d['dev_incoming_m']} m; dropped {d['dropped_role']} of source player {d['dropped']}"
@@ -307,10 +308,14 @@ def build_metadata(first, last, dirs, facts) -> dict:
         f"Tracking delivered at 10 Hz (tracking_fps_original), resampled by the source from 25 Hz optical "
         f"tracking (README). Identified from the data: rows at multiples of 200 ms after a player's first frame "
         f"are original 25 Hz samples on the 1 cm grid ({q['measured_on_1cm']:.4%} of them) -> quality_flag "
-        f"measured ({q['measured_rows']:,} rows); the rows in between are linear midpoints of two 25 Hz samples "
-        f"(0.5 cm grid, {q['interpolated_on_1cm']:.1%} on the 1 cm grid) -> interpolated "
-        f"({q['interpolated_rows']:,} rows). {q['measured_off_1cm']} measured rows are off the 1 cm grid. Ball: "
-        f"the same on the match clock. No position smoothing is detectable.",
+        f"measured; the rows in between are linear midpoints of two 25 Hz samples (0.5 cm grid, "
+        f"{q['interpolated_on_1cm']:.1%} on the 1 cm grid) -> interpolated. tracking.parquet: "
+        f"{tq['measured']:,} measured + {tq['interpolated']:,} interpolated = {tq['measured'] + tq['interpolated']:,} "
+        f"rows (source: {q['measured_rows']:,} + {q['interpolated_rows']:,}; the "
+        f"{q['measured_rows'] - tq['measured'] + q['interpolated_rows'] - tq['interpolated']} rows dropped at "
+        f"substitution overlaps were {q['measured_rows'] - tq['measured']} measured / "
+        f"{q['interpolated_rows'] - tq['interpolated']} interpolated). {q['measured_off_1cm']} source measured "
+        f"rows are off the 1 cm grid. Ball: the same on the match clock. No position smoothing is detectable.",
         "speed and acceleration are the source's values: speed = trailing mean of the last 10 step speeds at 10 Hz "
         "(1 s window), acceleration = speed(t) - speed(t - 1 s). Both lag the motion by about 0.5 s and are not "
         "comparable with other datasets' speeds. " + facts["speed_check"] + ".",
@@ -400,7 +405,9 @@ def convert(out_root: Path = OUT_ROOT) -> dict:
     ball, bfacts = build_ball(fr, first)
     possession = build_possession(ball)
     anomalies = anomaly_detection.detect(tracking, FPS)
-    facts = {"quality": qfacts, "ball": bfacts, "kickoff": kickoff_facts(ball), "dropped": dropped,
+    flags = tracking.quality_flag.value_counts()
+    facts = {"quality": qfacts, "tracking_flags": {k: int(flags.get(k, 0)) for k in ("measured", "interpolated")},
+             "ball": bfacts, "kickoff": kickoff_facts(ball), "dropped": dropped,
              "anomalies": anomaly_detection.summary(anomalies), "speed_check": speed_check}
     meta = build_metadata(first, last, dirs, facts)
 
