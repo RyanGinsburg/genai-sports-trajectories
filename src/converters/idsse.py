@@ -4,7 +4,8 @@
     python src/converters/idsse.py --all                     # every match in data/raw/idsse/
 
 Output: ``data/standardized/idsse/idsse_<match id>/`` with metadata.json,
-players.csv, tracking.parquet, ball.parquet, events.csv and possession.csv, in
+players.csv, tracking.parquet, ball.parquet, events.csv, possession.csv and
+anomalies.csv (derived by src/anomalies.py; tracking is not modified), in
 the format of docs/DATA_FORMAT.md. Positions are parsed by ``src/loaders/idsse.py``
 (cached as Parquet). Events are parsed here.
 
@@ -44,6 +45,7 @@ import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
+from src import anomalies as anomaly_detection  # noqa: E402
 from src import schema  # noqa: E402
 from src.loaders import idsse  # noqa: E402
 
@@ -127,6 +129,29 @@ def kickoff_directions(events_root: ET.Element, home_source_id: str, clock: Peri
         period = idsse.SECTIONS[ko.get("GameSection")]
         out[period] = ko.get("TeamLeft") == home_source_id
     return out
+
+
+def kickoff_offsets(ball: pd.DataFrame) -> tuple[dict[int, float], list[str]]:
+    """Kick-off offset per period, plus notes where the ball contradicts it.
+
+    The offset is 0 by the source's definition: each half's tracking spans exactly the
+    official half length in the match information, so frame 0 is DFL's official start
+    of the half. Physically the ball is not always on the centre spot at that frame
+    (checked on all 7 matches: in 10 of 14 halves the kick-off pass is already
+    0.1–0.4 s underway; 2 halves start with a misplaced dead ball). Each such period
+    gets a note; no physical offset is estimated.
+    """
+    offsets, notes = {}, []
+    for p, g in ball.sort_values("timestamp").groupby("period"):
+        first = g.iloc[0]
+        offsets[int(p)] = 0.0
+        dist = float(np.hypot(first.x, first.y))
+        if dist > 1.0:
+            state = (f"in play and moving at {first.speed:.0f} m/s: the kick-off pass appears to have started "
+                     "just before the first frame") if first.in_play and first.speed > 1 else "ball dead"
+            notes.append(f"Period {int(p)}: kickoff_offset_s = 0 is DFL's official half start; at that first "
+                         f"frame the ball is {dist:.1f} m from the centre spot ({state}).")
+    return offsets, notes
 
 
 def build_tracking(game_id: str, players: pd.DataFrame, info: dict, clock: PeriodClock) -> pd.DataFrame:
@@ -247,7 +272,8 @@ def build_events(root: ET.Element, info: dict, clock: PeriodClock) -> pd.DataFra
 
 
 def build_metadata(game_id: str, info: dict, directions: dict[int, bool], n_deletes: int,
-                   n_officials: int, n_unmatched_possession: int) -> dict:
+                   n_officials: int, n_unmatched_possession: int, anomaly_counts: dict[str, int],
+                   kickoffs: dict[int, float], kickoff_notes: list[str]) -> dict:
     home, away = sid(info["home_team_id"]), sid(info["guest_team_id"])
     kickoff = datetime.fromisoformat(info["kickoff_time"]) if info.get("kickoff_time") else None
     notes = [
@@ -268,6 +294,12 @@ def build_metadata(game_id: str, info: dict, directions: dict[int, bool], n_dele
         "speed is the source value S converted from km/h to m/s. acceleration is the source value A "
         "(m/s²), which the source clips at ±8.",
     ]
+    notes.append(
+        f"anomalies.csv (derived by us; tracking.parquet is unchanged): "
+        f"{anomaly_counts['position_jump']} position jumps > {schema.ANOMALY_JUMP_SPEED:g} m/s between consecutive "
+        f"frames and {anomaly_counts['frozen_position']} frozen stretches (identical position for "
+        f">= {schema.ANOMALY_FROZEN_MIN_S:g} s).")
+    notes.extend(kickoff_notes)
     if n_unmatched_possession:
         notes.append(f"{n_unmatched_possession} ball frames have no possession value in the source.")
     return {
@@ -280,7 +312,8 @@ def build_metadata(game_id: str, info: dict, directions: dict[int, bool], n_dele
         "tracked_team_ids": [home, away],
         "tracking_type": SOURCE_INFO["tracking_type"],
         "coordinate_system": dict(schema.COORDINATE_SYSTEM),
-        "periods": [{"period": p, "home_attacks_positive_x": d} for p, d in sorted(directions.items())],
+        "periods": [{"period": p, "home_attacks_positive_x": d, "kickoff_offset_s": kickoffs[p]}
+                    for p, d in sorted(directions.items())],
         "competition": info["competition"],
         "season": info["season"],
         "date": kickoff.astimezone(LOCAL_TZ).date().isoformat() if kickoff else None,
@@ -289,6 +322,7 @@ def build_metadata(game_id: str, info: dict, directions: dict[int, bool], n_dele
         "pitch_length_m": info["pitch_length"],
         "pitch_width_m": info["pitch_width"],
         "tracking_provider": SOURCE_INFO["tracking_provider"],
+        "id_scope": "global",  # DFL PersonId / ClubId are stable across matches
         "source_url": SOURCE_INFO["source_url"],
         "license": SOURCE_INFO["license"],
         "citation": SOURCE_INFO["citation"],
@@ -322,6 +356,8 @@ def convert(match_id: str, out_root: Path = OUT_ROOT) -> dict:
     events_root = ET.parse(idsse._file(idsse.DATA_ROOT, "03_02_events_raw", match_id)).getroot()
     events = build_events(events_root, info, clock)
 
+    anomalies = anomaly_detection.detect(tracking, FPS)
+    kickoffs, kickoff_notes = kickoff_offsets(ball_df)
     directions = home_attacks_positive_x(tracking, sid(info["home_team_id"]))
     for p, d in kickoff_directions(events_root, info["home_team_id"], clock).items():
         if directions.get(p) != d:
@@ -330,7 +366,9 @@ def convert(match_id: str, out_root: Path = OUT_ROOT) -> dict:
     meta = build_metadata(game_id, info, directions,
                           n_deletes=int((events.event_type == "delete").sum()),
                           n_officials=count_officials(match_id),
-                          n_unmatched_possession=int(ball_df.possession_team_id.isna().sum()))
+                          n_unmatched_possession=int(ball_df.possession_team_id.isna().sum()),
+                          anomaly_counts=anomaly_detection.summary(anomalies),
+                          kickoffs=kickoffs, kickoff_notes=kickoff_notes)
 
     out = out_root / game_id
     out.mkdir(parents=True, exist_ok=True)
@@ -340,8 +378,10 @@ def convert(match_id: str, out_root: Path = OUT_ROOT) -> dict:
     ball_df.to_parquet(out / "ball.parquet", index=False)
     events.to_csv(out / "events.csv", index=False)
     build_possession(ball_df).to_csv(out / "possession.csv", index=False)
+    anomalies.to_csv(out / "anomalies.csv", index=False)
     return {"game_id": game_id, "tracking_rows": len(tracking), "ball_rows": len(ball_df),
-            "events": len(events), "out": str(out.relative_to(REPO_ROOT))}
+            "events": len(events), **anomaly_detection.summary(anomalies),
+            "out": str(out.relative_to(REPO_ROOT))}
 
 
 def main() -> None:

@@ -32,7 +32,8 @@ data/standardized/<dataset>/
 │   ├── tracking.parquet   REQUIRED
 │   ├── ball.parquet       PREFERRED
 │   ├── events.csv         OPTIONAL
-│   └── possession.csv     OPTIONAL
+│   ├── possession.csv     OPTIONAL
+│   └── anomalies.csv      OPTIONAL (derived by us)
 ├── ...
 └── validation_report.md   written by scripts/validate_dataset.py
 ```
@@ -57,7 +58,7 @@ committed to Git.
 | **Time** | `timestamp` is seconds since the start of that period, as a float. **The start of a period is its first tracking frame**, so tracking timestamps start at 0 in every period. Compute timestamps from frame numbers where the source has them, e.g. `(frame − first frame of period) / fps`. Tracking, ball, events and possession all use this **same clock**. |
 | **Times outside tracking** | Events logged slightly before a period's first frame get small negative timestamps. Keep them as they are; never clamp them to 0. Events between two periods (e.g. half-time substitutions) belong to the **following** period, with negative timestamps. |
 | **Sampling rate** | Keep the source's original rate. No resampling and no smoothing at this stage. |
-| **Rows per frame** | Never assume 22. Substitutions, red cards, missing tracking, one-team datasets and period boundaries all change how many players have a row at a given time. |
+| **Rows per frame** | Never assume 22. Substitutions, red cards, missing tracking, one-team datasets and period boundaries all change how many players have a row at a given time. A team never has more than 11, with one narrow exception: **12 on a substitution-boundary frame**, where one player's last frame and another's first frame coincide at identical coordinates (Metrica keeps this one-frame overlap). Keep such rows as the source gives them; the validator accepts only this case. |
 | **Missing positions** | Omit the row. Never fill gaps, invent values or write NaN coordinates. Positions the source itself estimated or interpolated are kept but flagged in `quality_flag`. |
 | **Match officials** | Referees and assistants are not included, even when the source tracks them. Say so in `notes` when they were dropped. |
 | **Provenance** | Keep the source's own IDs (`source_*` columns) and, where practical, the source `frame` number, so every row can be traced back to the raw file. |
@@ -78,13 +79,14 @@ One JSON object per game.
 | `tracked_team_ids` | REQUIRED | Teams whose players have tracking rows. Both teams normally; one team for single-team sources such as Alfheim. Explain any gap in `notes` |
 | `tracking_type` | REQUIRED | One of `stadium_optical` (fixed in-stadium multi-camera system, e.g. TRACAB), `video_cv` (computer vision on non-broadcast video, e.g. a fixed tactical camera), `wearable_sensor` (GPS / local positioning worn by players), `broadcast` (computer vision on the TV broadcast feed), `unknown` |
 | `coordinate_system` | REQUIRED | Records the convention the output uses, so files are self-describing: `{"origin": "pitch_centre", "units": "m", "x": "along pitch length", "y": "across pitch width", "y_positive": "left of +x direction (standard maths axes)", "direction_normalized": false}` |
-| `periods` | REQUIRED | List of `{"period": 1, "home_attacks_positive_x": true}`. Can be inferred from kick-off positions if the source doesn't say |
+| `periods` | REQUIRED | List of `{"period": 1, "home_attacks_positive_x": true, "kickoff_offset_s": 0.0}`. `period` and `home_attacks_positive_x` are required; direction can be inferred from kick-off positions if the source doesn't say. `kickoff_offset_s` is PREFERRED: seconds from the period's first tracking frame to the kick-off as the source defines it (0 when tracking starts at the official kick-off). Where the ball's position at that frame disagrees, say so in `notes`; never estimate a physical offset into this field |
 | `competition` | PREFERRED | e.g. `Bundesliga` |
 | `season` | PREFERRED | e.g. `2022/2023` |
 | `date` | PREFERRED | Kick-off date (local), ISO format `YYYY-MM-DD` |
 | `home_team`, `away_team` | PREFERRED | Team names |
 | `pitch_length_m`, `pitch_width_m` | PREFERRED | e.g. `105.0`, `68.0` |
 | `tracking_provider` | PREFERRED | Who produced the tracking, e.g. `TRACAB (ChyronHego) via DFL/Sportec`, `PFF FC` |
+| `id_scope` | PREFERRED | `global` if `player_id` and `team_id` come from source IDs that are stable across all games of the dataset (the same player has the same ID in every game); `game` if IDs are only unique within one game (e.g. built from jersey numbers). Cross-game player identity may only be used when `global` |
 | `source_url` | PREFERRED | Where the raw data was downloaded from |
 | `license` | PREFERRED | e.g. `CC BY 4.0`, or `none stated (do not redistribute)` |
 | `citation` | PREFERRED | Paper or dataset citation the license asks for |
@@ -107,8 +109,9 @@ Example (abridged):
                         "x": "along pitch length", "y": "across pitch width",
                         "y_positive": "left of +x direction (standard maths axes)",
                         "direction_normalized": false},
-  "periods": [{"period": 1, "home_attacks_positive_x": false},
-              {"period": 2, "home_attacks_positive_x": true}],
+  "periods": [{"period": 1, "home_attacks_positive_x": false, "kickoff_offset_s": 0.0},
+              {"period": 2, "home_attacks_positive_x": true, "kickoff_offset_s": 0.0}],
+  "id_scope": "global",
   "competition": "Bundesliga",
   "season": "2022/2023",
   "date": "2023-05-27",
@@ -178,14 +181,15 @@ Rows are sorted by `period`, `timestamp`, `player_id`.
 
 **One row = the ball at one timestamp.** Frames where the ball isn't tracked
 have no row. Ball positions while the ball is out of play are kept, even when
-they are off the pitch.
+they are off the pitch. A tracked ball always has `x` and `y`; `z` and
+`in_play` may be **empty (null)** on rows where the source doesn't give them.
 
 | Column | Status | Description |
 |---|---|---|
 | `game_id`, `period`, `timestamp` | REQUIRED | As in tracking |
 | `x`, `y` | REQUIRED | Metres |
-| `z` | PREFERRED | Height in metres |
-| `in_play` | PREFERRED | `true` / `false` |
+| `z` | PREFERRED | Height in metres. May be null |
+| `in_play` | PREFERRED | `true` / `false`. May be null |
 | `frame` | OPTIONAL | Source frame number |
 | `speed` | OPTIONAL | **m/s** |
 | `possession_team_id` | OPTIONAL | **Last team in possession, including dead-ball time**, if the source gives it per frame. If a source's possession means something else, say so in `notes` |
@@ -238,6 +242,24 @@ interval `[start_time, end_time)`. As in `ball.parquet`, possession means the
 
 ---
 
+## anomalies.csv
+
+**Derived by us from `tracking.parquet`, which is never modified.** One row =
+one anomaly of one player. Produced by `src/anomalies.py` (any dataset), so the
+definitions are identical everywhere. `metadata.json` `notes` states the counts.
+
+| Column | Status | Description |
+|---|---|---|
+| `anomaly_type` | REQUIRED | `position_jump`: two consecutive rows of the player, exactly one frame apart, with implied speed > 50 m/s (a reset or identity swap, not running). `frozen_position`: consecutive one-frame-apart rows with exactly identical `x` and `y` for at least 1 s |
+| `period`, `player_id` | REQUIRED | |
+| `start_time`, `end_time` | REQUIRED | Tracking clock. Jump: the row before and the row after. Frozen: first and last row of the stretch |
+| `start_frame`, `end_frame` | PREFERRED | Source frame numbers, if tracking has `frame` |
+| `jump_m`, `implied_speed_ms` | PREFERRED | Jumps only: distance moved (m) and distance × fps (m/s) |
+| `duration_s` | PREFERRED | `end_time − start_time` |
+| `source` | OPTIONAL | Always `derived` |
+
+---
+
 ## Decisions already made (flag if a dataset needs otherwise)
 
 | Question | Current decision |
@@ -253,6 +275,9 @@ interval `[start_time, end_time)`. As in `ball.parquet`, possession means the
 | Possession | Last team in possession, including dead-ball time |
 | Event timing | `timestamp` approximate; `frame`, when present, is the precise alignment |
 | Unlinkable retractions | Kept as their own rows and noted; never guessed |
+| Tracking artifacts | Never corrected in `tracking.parquet`; listed in `anomalies.csv` (jumps > 50 m/s, frozen ≥ 1 s) |
+| 12 players in a team | Only on a substitution-boundary frame at identical coordinates |
+| Kick-off offset | Source-defined (`kickoff_offset_s`); disagreements with the ball are noted, not estimated |
 
 ## Still open
 

@@ -43,7 +43,7 @@ person per half (`GameSection`, `TeamId`, `PersonId`). `TeamId` is a club ID,
 | `BallPossession` | Ball only: 1 = home, 2 = guest. Never empty: it means the **last team in possession, including dead-ball time** (92 of the 500 changes in J03WMX happen while the ball is dead) |
 | `BallStatus` | Ball only: 1 = in play, 0 = not. The ball keeps being tracked when out of play, including off the pitch |
 
-- **Kick-off:** the first frame of each half is the kick-off: ball at the centre spot, moving from the next frame.
+- **Kick-off:** frame 0 is DFL's official start of the half (each half's tracking spans exactly the official half length). Physically, only 2 of the 14 halves start with the ball on the centre spot (J03WMX both halves). In 10 the kick-off pass is already underway at frame 0 (ball 2.8–10 m from the spot, in play). J03WN1 and J03WOH second halves start with a dead ball 29–51 m away. *(Corrected 2026-11-11: Phase 1 had stated "frame 0 is the kick-off" from J03WMX alone.)*
 - **Substitutions:** a player's FrameSet covers only their time on the pitch. At a substitution, the outgoing player's last frame and the incoming player's first frame are consecutive, with no overlap and no gap.
 - **Direction:** home attacks −x in the first half and +x in the second in J03WMX. The goalkeepers' positions and the `KickOff` event's `TeamLeft`/`TeamRight` agree (the left team is at −x).
 
@@ -85,6 +85,9 @@ Output follows [docs/DATA_FORMAT.md](../DATA_FORMAT.md). Rules:
   - Everything else goes into `source_event_qualifiers` as JSON (`{"event": {…}, "elements": [[tag, {attrs}], …]}`).
   - `Delete` → `event_type = delete`, noted in `metadata.json`.
 - **Direction** is inferred from kick-off positions and checked against the `KickOff` event. The converter stops if they disagree.
+- **`kickoff_offset_s` = 0** for every period: the source's official half start. Each period where the ball is not on the centre spot at frame 0 gets a note in `metadata.json`; no physical offset is estimated.
+- **`id_scope` = `global`**: DFL `PersonId`/`ClubId` are stable across matches (18 players appear in several games with consistent IDs and names).
+- **`anomalies.csv`** (from `src/anomalies.py`): position jumps > 50 m/s and frozen stretches ≥ 1 s; counts in `notes`. Tracking is not modified.
 
 ```bash
 .venv/bin/python src/converters/idsse.py --all             # ~1 min for 7 games
@@ -96,7 +99,10 @@ Output follows [docs/DATA_FORMAT.md](../DATA_FORMAT.md). Rules:
 
 `scripts/validate_dataset.py --dataset idsse` writes the full report to
 `data/standardized/idsse/validation_report.md`. Result: J03WMX and J03WN1 **PASS
-(106/106)**, the five 2. Bundesliga games **WARN** (position resets), no FAIL.
+(119/119)**, the five 2. Bundesliga games **WARN** (position resets), no FAIL.
+
+`anomalies.csv` per game: position jumps 0 / 0 / 87 / 75 / 97 / 86 / 90 and frozen
+stretches 321 / 487 / 368 / 356 / 567 / 225 / 388 (WMX, WN1, WOH, WOY, WPY, QQ, R9).
 
 | Game | Min | Player rows | Players per frame | Jumps > 12 m/s (of which > 50 m/s) | Events (delete) | Event vs `frame` offset, median / max |
 |---|---|---|---|---|---|---|
@@ -131,7 +137,7 @@ Other notes: J03WR9 has a `Delete` logged 36 min before kick-off (timestamp
 −2,152 s, WARN, kept). The 16–239 jumps per game between 12 and 50 m/s are
 single-frame glitches where the source's own speed stays normal.
 
-The validator was also run on 16 deliberately broken copies of J03WMX and
+`tests/test_validate_dataset.py` runs the validator on deliberately altered copies of J03WMX: a stale `anomalies.csv`, a one-frame Metrica-style substitution overlap (accepted), overlaps 10 cm apart or two frames long (rejected), empty ball `in_play`/`z` (accepted) and an empty ball `x` (rejected), plus these 16 broken copies. It
 caught all 16 (km/h speed, corner origin, centimetres, flipped direction,
 duplicates, a 12th player, NaN coordinates, bad `tracking_type`, a missing
 column, a 10 s gap, a team switch, ms timestamps, unsorted rows, a bad

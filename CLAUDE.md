@@ -23,6 +23,8 @@ sessions may be working on other datasets at the same time.
 | Inspection scripts | `scripts/inspect_<dataset>.py` |
 | Frame plots | `scripts/plot_frame.py --dataset <name> --game <game_id> --period P --timestamp T`, written to `data/figures/<dataset>/` (git-ignored) |
 | Tests | `tests/test_<dataset>_*.py`, runnable with plain `.venv/bin/python` (pytest isn't installed) |
+| Anomalies | `src/anomalies.py` writes the optional `anomalies.csv` (jumps > 50 m/s, frozen ≥ 1 s) from standardized tracking. Every converter should call it; never "fix" tracking instead |
+| Validator tests | `tests/test_validate_dataset.py`: rerun after any validator change; all cases must stay caught |
 | Dataset notes | `docs/datasets/<dataset>.md`: source, license, tracking type, conventions, quality notes, status. Copy the structure of `docs/datasets/idsse.md` |
 | Inventory | Update the dataset's row and entry in `docs/DATASET_LIST.md` |
 

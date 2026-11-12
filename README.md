@@ -27,6 +27,7 @@ data/                        all git-ignored except data/README.md
   standardized/<dataset>/<game_id>/   converter output in the shared format
 src/
   schema.py                  DATA_FORMAT.md as Python constants (used by converters + validator)
+  anomalies.py               derives anomalies.csv (position jumps, frozen positions) for any dataset
   loaders/<dataset>.py       our own raw-file parsers (IDSSE, PFF)
   converters/<dataset>.py    raw -> standardized format, one per dataset
 scripts/
@@ -36,6 +37,7 @@ scripts/
   plot_frame.py              draws one frame of a standardized game (PNG)
 tests/
   test_<dataset>_*.py        regression tests, e.g. the IDSSE y-axis check (run with python)
+  test_validate_dataset.py   the validator must catch deliberately broken copies
 docs/
   DATA_FORMAT.md             the shared standardized format
   DATASET_LIST.md            inventory and tiers of all datasets

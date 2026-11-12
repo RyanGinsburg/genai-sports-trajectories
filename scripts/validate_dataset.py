@@ -37,6 +37,7 @@ from pandas.api import types as ptypes
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
+from src import anomalies as anomaly_detection  # noqa: E402
 from src import schema  # noqa: E402
 
 STD_ROOT = REPO_ROOT / "data" / "standardized"
@@ -44,7 +45,7 @@ STD_ROOT = REPO_ROOT / "data" / "standardized"
 # Thresholds. Physical limits are deliberately loose: they catch unit and
 # identity errors, not sporting outliers.
 PLAYER_MAX_SPEED = 12.0       # m/s implied between consecutive frames
-TELEPORT_SPEED = 50.0         # m/s implied: not running, a position reset or identity swap -> WARN if any
+TELEPORT_SPEED = schema.ANOMALY_JUMP_SPEED  # 50 m/s: a position reset or identity swap -> WARN if any
 BALL_MAX_SPEED = 50.0         # m/s
 JUMP_WARN_FRAC = 1e-4         # fraction of player steps above the limit -> WARN
 JUMP_FAIL_FRAC = 1e-2         # -> FAIL
@@ -132,6 +133,8 @@ def check_metadata(rep: Report, game_dir: Path, dataset: str) -> dict | None:
     rep.ok(meta.get("game_id") == game_dir.name, sec, "game_id = folder name", str(meta.get("game_id")))
     rep.ok(meta.get("source_dataset") == dataset, sec, "source_dataset = dataset", str(meta.get("source_dataset")))
     rep.ok(str(meta.get("game_id", "")).startswith(f"{dataset}_"), sec, "game_id has dataset prefix")
+    if "id_scope" in meta:
+        rep.ok(meta["id_scope"] in schema.ID_SCOPES, sec, "id_scope allowed", str(meta["id_scope"]))
     rep.ok(meta.get("tracking_type") in schema.TRACKING_TYPES, sec, "tracking_type allowed",
            str(meta.get("tracking_type")))
     rep.ok(meta.get("coordinate_system") == schema.COORDINATE_SYSTEM, sec,
@@ -143,9 +146,15 @@ def check_metadata(rep: Report, game_dir: Path, dataset: str) -> dict | None:
     rep.ok(bool(tracked) and set(tracked) <= teams, sec, "tracked_team_ids ⊆ {home, away}", str(tracked))
     rep.ok(all(str(t).startswith(f"{dataset}_") for t in teams), sec, "team ids have dataset prefix")
     periods = meta.get("periods") or []
-    good = all(isinstance(p, dict) and isinstance(p.get("period"), int)
-               and isinstance(p.get("home_attacks_positive_x"), bool) for p in periods)
+    good = all(isinstance(p, dict) and all(isinstance(p.get(k), t) and not (bool not in t and isinstance(p.get(k), bool))
+                                           for k, t in schema.PERIOD_REQUIRED.items()) for p in periods)
     rep.ok(bool(periods) and good, sec, "periods well-formed", json.dumps(periods))
+    ko = [p.get("kickoff_offset_s") for p in periods if isinstance(p, dict)]
+    has_ko = bool(ko) and all(v is not None for v in ko)
+    rep.ok(has_ko, sec, "periods have kickoff_offset_s", str(ko), bad="WARN")
+    if has_ko:
+        rep.ok(all(isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 for v in ko), sec,
+               "kickoff_offset_s is a number ≥ 0", str(ko))
     if len(tracked) < 2:
         rep.ok(bool(meta.get("notes")), sec, "one-team tracking explained in notes")
     return meta
@@ -289,6 +298,33 @@ def check_time(rep: Report, meta: dict, tracking: pd.DataFrame, fps: float) -> N
     rep.ok(ok, sec, "tracking sorted by period, timestamp, player_id")
 
 
+def substitution_overlaps(tracking: pd.DataFrame, team: str, over: pd.Series) -> set:
+    """(period, timestamp) frames where the team's one extra player is a substitution overlap.
+
+    Allowed only when the team has exactly MAX_PER_TEAM + 1 players on that frame, and one
+    of them has their last frame there while another has their first frame there, at
+    identical coordinates (within schema.SUB_OVERLAP_TOLERANCE_M). Metrica keeps such a
+    one-frame overlap. Any other excess is not allowed.
+    """
+    over = over[over == MAX_PER_TEAM + 1]
+    if over.empty or len(over) > 5000:  # a real overlap is rare; thousands means something else
+        return set()
+    frames = over.index.to_frame(index=False)
+    tt = tracking[tracking.team_id == team]
+    span = tt.groupby(["player_id", "period"], observed=True).timestamp.agg(first="min", last="max")
+    sel = tt.merge(frames, on=["period", "timestamp"]).join(span, on=["player_id", "period"])
+    allowed = set()
+    for key, g in sel.groupby(["period", "timestamp"]):
+        enders = g[(g.timestamp == g["last"]) & (g.timestamp != g["first"])]
+        starters = g[(g.timestamp == g["first"]) & (g.timestamp != g["last"])]
+        for _, e in enders.iterrows():
+            d = np.hypot(starters.x - e.x, starters.y - e.y)
+            if (d <= schema.SUB_OVERLAP_TOLERANCE_M).any():
+                allowed.add(key)
+                break
+    return allowed
+
+
 def check_presence(rep: Report, meta: dict, tracking: pd.DataFrame, fps: float) -> None:
     sec = "players per frame"
     counts = tracking.groupby(["period", "timestamp", "team_id"], observed=True).size()
@@ -300,7 +336,13 @@ def check_presence(rep: Report, meta: dict, tracking: pd.DataFrame, fps: float) 
         dist = c.value_counts().sort_index()
         rep.metrics.setdefault("min_per_team", []).append(int(c.min()))
         detail = ", ".join(f"{k}: {v / len(c):.1%}" for k, v in dist.items())
-        rep.ok(c.max() <= MAX_PER_TEAM, sec, f"{team}: ≤ {MAX_PER_TEAM} per frame", detail)
+        over = c[c > MAX_PER_TEAM]
+        allowed = substitution_overlaps(tracking, team, over)
+        n_bad = len(over) - len(allowed)
+        if allowed:
+            detail += f"; {len(allowed)} frames with {MAX_PER_TEAM + 1} allowed (substitution-boundary overlap)"
+        rep.ok(n_bad == 0, sec, f"{team}: ≤ {MAX_PER_TEAM} per frame ({MAX_PER_TEAM + 1} only at a substitution boundary)",
+               detail + (f"; {n_bad} frames over the limit" if n_bad else ""))
         rep.ok(c.min() >= MIN_PER_TEAM, sec, f"{team}: ≥ {MIN_PER_TEAM} per frame", f"min {c.min()}", bad="WARN")
     all_frames = tracking.groupby("period").timestamp.nunique().sum()
     total = counts.groupby(level=["period", "timestamp"]).sum()
@@ -359,7 +401,9 @@ def check_ball(rep: Report, meta: dict, ball: pd.DataFrame, tracking: pd.DataFra
     covered = frames.merge(ball[["period", "timestamp"]], how="left", indicator=True)["_merge"].eq("both").mean()
     rep.ok(covered >= 0.9, sec, "ball present in tracking frames", f"{covered:.1%} of frames", bad="WARN")
     if "in_play" in ball:
-        rep.add(sec, "PASS", "in_play share", f"{ball.in_play.mean():.1%} of ball rows")
+        ip = ball.in_play.dropna().astype(str).str.lower().eq("true")
+        rep.add(sec, "PASS", "in_play share", f"{ip.mean():.1%} of rows with a value; "
+                f"{int(ball.in_play.isna().sum())} rows without (allowed)")
     if "z" in ball:
         z = ball.z.dropna()
         rep.ok(z.empty or (z.min() >= -0.5 and z.max() < 60), sec, "ball height plausible",
@@ -377,7 +421,7 @@ def check_ball(rep: Report, meta: dict, ball: pd.DataFrame, tracking: pd.DataFra
         jump = v > BALL_MAX_SPEED
         if "in_play" in b:
             # a step counts as in play only if the ball is in play at both ends
-            ip = b.in_play.fillna(False).astype(bool).values
+            ip = b.in_play.astype("object").where(b.in_play.notna(), False).astype(str).str.lower().eq("true").values
             live = (ip[1:] & ip[:-1])[one]
             n_live, n_dead = int((jump & live).sum()), int((jump & ~live).sum())
             rep.metrics["ball_jumps_live"], rep.metrics["ball_jumps_dead"] = n_live, n_dead
@@ -451,6 +495,21 @@ def check_possession(rep: Report, meta: dict, pos: pd.DataFrame) -> None:
         rep.ok(set(pos.source.dropna()) <= schema.POSSESSION_SOURCES, sec, "source values allowed")
 
 
+def check_anomalies(rep: Report, anomalies: pd.DataFrame, tracking: pd.DataFrame, players: pd.DataFrame,
+                    fps: float) -> None:
+    sec = "anomalies"
+    rep.ok(set(anomalies.anomaly_type) <= schema.ANOMALY_TYPES, sec, "anomaly_type values allowed")
+    if "source" in anomalies:
+        rep.ok(set(anomalies.source.dropna()) <= {"derived"}, sec, "source = derived")
+    rep.ok(set(anomalies.player_id) <= set(players.player_id), sec, "anomaly players are in players.csv")
+    rep.ok((anomalies.end_time >= anomalies.start_time).all(), sec, "end_time ≥ start_time")
+    expected = anomaly_detection.summary(anomaly_detection.detect(tracking, fps))
+    found = anomaly_detection.summary(anomalies)
+    rep.metrics.update({f"anomalies_{k}": v for k, v in found.items()})
+    rep.ok(found == expected, sec, "anomalies.csv matches tracking (recomputed)",
+           f"file {found} vs recomputed {expected}")
+
+
 # ---------------------------------------------------------------- per game
 
 def validate_game(game_dir: Path, dataset: str) -> tuple[Report, pd.DataFrame | None]:
@@ -492,6 +551,8 @@ def validate_game(game_dir: Path, dataset: str) -> tuple[Report, pd.DataFrame | 
         check_events(rep, meta, tables["events.csv"], players, tracking, ball, fps)
     if "possession.csv" in tables:
         check_possession(rep, meta, tables["possession.csv"])
+    if "anomalies.csv" in tables:
+        check_anomalies(rep, tables["anomalies.csv"], tracking, players, fps)
     roster = players.assign(game_id=meta["game_id"],
                             team_name=players.team_id.map({meta["home_team_id"]: meta.get("home_team"),
                                                            meta["away_team_id"]: meta.get("away_team")}))
@@ -528,16 +589,16 @@ def render(dataset: str, reports: list[Report]) -> str:
     if games:
         lines += ["", "## Summary across games", "",
                   "| Game | Teams | Min | Player rows | Players | Players per frame (share of frames) "
-                  "| Min per team | Player jumps > 12 m/s (max) | of which > 50 m/s | Ball jumps live / dead | Events (delete) "
+                  "| Min per team | Player jumps > 12 m/s (max) | of which > 50 m/s | Frozen ≥ 1 s | Ball jumps live / dead | Events (delete) "
                   "| Before start | Event vs frame offset s, median / max (n) |",
-                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for r in games:
             m = r.metrics
             lines.append(
                 f"| {r.game} | {m.get('teams', '')} | {m.get('minutes', '')} | {m.get('tracking_rows', 0):,} "
                 f"| {m.get('players', '')} | {m.get('players_per_frame', '')} | {min(m.get('min_per_team', [0]))} "
                 f"| {m.get('player_jumps', '')} ({m.get('player_jump_max', 0):.1f}) "
-                f"| {m.get('player_teleports', '')} "
+                f"| {m.get('player_teleports', '')} | {m.get('anomalies_frozen_position', '–')} "
                 f"| {m.get('ball_jumps_live', '')} / {m.get('ball_jumps_dead', '')} "
                 f"| {m.get('events', '')} ({m.get('deletes', '')}) | {m.get('events_before_start', '')} "
                 f"| {m.get('event_offset', '–')} ({m.get('event_frame_n', 0)}) |")

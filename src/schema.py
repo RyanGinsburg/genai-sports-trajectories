@@ -12,6 +12,20 @@ from __future__ import annotations
 TRACKING_TYPES = frozenset({"stadium_optical", "video_cv", "wearable_sensor", "broadcast", "unknown"})
 QUALITY_FLAGS = frozenset({"measured", "estimated", "interpolated"})
 POSSESSION_SOURCES = frozenset({"provided", "derived"})
+ID_SCOPES = frozenset({"global", "game"})
+ANOMALY_TYPES = frozenset({"position_jump", "frozen_position"})
+
+# anomalies.csv definitions (derived from tracking.parquet, which is never modified)
+ANOMALY_JUMP_SPEED = 50.0   # m/s implied between consecutive frames -> position_jump
+ANOMALY_FROZEN_MIN_S = 1.0  # identical x and y for at least this long -> frozen_position
+
+# A team may show one extra player only on a substitution boundary frame: one player's
+# last frame, another's first, at identical coordinates (Metrica keeps such an overlap).
+SUB_OVERLAP_TOLERANCE_M = 0.01
+
+# metadata "periods" entries: required and preferred keys
+PERIOD_REQUIRED = {"period": (int,), "home_attacks_positive_x": (bool,)}
+PERIOD_PREFERRED = {"kickoff_offset_s": (int, float)}  # seconds from the period's first frame to kick-off
 
 COORDINATE_SYSTEM = {
     "origin": "pitch_centre",
@@ -23,7 +37,7 @@ COORDINATE_SYSTEM = {
 }
 
 REQUIRED_FILES = ("metadata.json", "players.csv", "tracking.parquet")
-OPTIONAL_FILES = ("ball.parquet", "events.csv", "possession.csv")
+OPTIONAL_FILES = ("ball.parquet", "events.csv", "possession.csv", "anomalies.csv")
 
 # metadata.json: field -> accepted Python types
 METADATA = {
@@ -48,6 +62,7 @@ METADATA = {
         "pitch_length_m": (int, float),
         "pitch_width_m": (int, float),
         "tracking_provider": (str,),
+        "id_scope": (str,),
         "source_url": (str,),
         "license": (str,),
         "citation": (str,),
@@ -81,7 +96,9 @@ TABLES = {
         "preferred": {"z": "float", "in_play": "bool"},
         "optional": {"frame": "int", "speed": "float", "possession_team_id": "string",
                      "quality_flag": "string"},
-        "nullable": set(),
+        # A tracked ball always has x and y; its height or in-play state may be unknown.
+        # Frames with no tracked ball still have no row.
+        "nullable": {"z", "in_play"},
     },
     "events.csv": {
         "required": {"period": "int", "timestamp": "float", "event_type": "string",
@@ -90,6 +107,14 @@ TABLES = {
         "optional": {"outcome": "string", "end_x": "float", "end_y": "float",
                      "source_event_id": "string", "frame": "int", "source_event_qualifiers": "string"},
         "nullable": {"team_id", "player_id"},
+    },
+    "anomalies.csv": {
+        "required": {"anomaly_type": "string", "period": "int", "player_id": "string",
+                     "start_time": "float", "end_time": "float"},
+        "preferred": {"start_frame": "int", "end_frame": "int", "jump_m": "float",
+                      "implied_speed_ms": "float", "duration_s": "float"},
+        "optional": {"source": "string"},
+        "nullable": set(),
     },
     "possession.csv": {
         "required": {"period": "int", "start_time": "float", "end_time": "float", "team_id": "string"},
