@@ -59,7 +59,7 @@ entry only once it has actually been inspected. Details are in each
 ## Metrica sample data
 
 - **Tier:** not assigned. **Professional status unverified**
-- **Status:** standardized, 3 of 3 games. Each has one validator FAIL that comes from the validator joining event frames to ball rows (fix pending); re-validate after it is merged
+- **Status:** standardized, 3 of 3 games. Validated on `main` @ `d88a63e`: each game 0 FAIL, 11 WARN, 100 PASS. WARNs include ball jumps > 50 m/s that can't be split into live and dead because the source has no in-play flag (154 / 121 / 106 per game; kept unsmoothed)
 - **Competition:** unknown (anonymized; Game 3 is labelled "Demo" and has 6–7 substitutions per team)
 - **Professional:** unverified
 - **Games:** 3 (complete release): 2 CSV, 1 FIFA EPTS

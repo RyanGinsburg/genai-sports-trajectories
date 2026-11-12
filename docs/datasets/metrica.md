@@ -21,7 +21,7 @@
 
 - Downloaded: **yes**, `data/raw/metrica/sample-data-master.zip` (60.8 MB, md5 `261e970da209ef9a7fce9e198e6c8033`), not unpacked in the repo
 - Inspected: **yes** (Phase 1, 2026-11-11). Inspection used throwaway scripts outside the repo; no `scripts/inspect_metrica.py` yet
-- Standardized: **3 of 3 games** (Game 1 committed in `54baa2b`; Games 2 and 3 on 2026-11-11, see "Games 2 and 3" below). Each game: 1 FAIL caused by the validator itself (event frames joined to ball rows; fix A routed to `data/shared-fixes`), 10 WARN, 101 PASS. **Re-validate once the fix is merged**
+- Standardized: **3 of 3 games** (2026-11-11; see "Games 2 and 3" below). Re-validated after the shared fixes (`main` @ `d88a63e`): **each game 0 FAIL, 11 WARN, 100 PASS** (see "Re-validation after the shared fixes")
 - Compared against: `docs/DATA_FORMAT.md`, `src/schema.py`, `scripts/validate_dataset.py` and `src/anomalies.py` on `main` @ `4db3f84`
 
 ## Decisions (approved 2026-11-11)
@@ -88,7 +88,7 @@ The same test at each source's own rounding limit is not informative. IDSSE's li
 
 ### Validation (`scripts/validate_dataset.py`, shared, unmodified)
 
-**FAIL 1 · WARN 10 · PASS 101.** Report: `data/standardized/metrica/validation_report.md`.
+**At Phase 2 (Game 1, before the shared fixes): FAIL 1 · WARN 10 · PASS 101.** Superseded: the FAIL was the validator issue fixed in `d88a63e`. See "Re-validation after the shared fixes" below. Report: `data/standardized/metrica/validation_report.md`.
 
 | Status | Check | Detail | Assessment |
 |---|---|---|---|
@@ -178,18 +178,34 @@ These are in addition to the Game 1 rules.
 | Ball at the kick-off frame | P1 **9.0 m** off-centre (kick-off before tracking starts); P2 0.6 m | 0.3 m / 0.4 m | 0.9 m / 0.1 m |
 | Ball untracked before the kick-off | P2: all 866 frames | 50 / 50 frames | 360 / 428 frames |
 | Ball rows (share of frames) | 88,251 (60.9%) | 83,272 (59.0%) | 97,436 (67.8%) |
-| Events (on ball-less frames → validator FAIL) | 1,745 (30) | 1,935 (32) | 3,620 (12) |
+| Events (of which on frames without a tracked ball) | 1,745 (30) | 1,935 (32) | 3,620 (12) |
 | Clipping at −0.05 / 1.05 | 734 y values, 6 players | 11 x + 1,023 y values, 5 players | none |
 | Identical positions (frames / pairs) | 7,031 / 7,761 | 5,634 / 6,773 | 6,774 / 7,257 |
 | **Frozen player-time** | **0.32%** (6.7 of 2,127 player-min) | **0.23%** (4.8 of 2,070) | **0.29%** (6.2 of 2,108) |
 | **Anomalies: jumps > 50 m/s / frozen ≥ 1 s** | **20 / 122** | **75 / 58** | **2 / 18** |
 | Player jumps > 12 m/s (share, max) | 434 (0.014%, 557 m/s) | 1,073 (0.035%, 182 m/s) | 763 (0.024%, 53 m/s) |
 | Straight steps on a 1 cm grid (players / ball) | 23.0% / 22.0% | 22.6% / 21.5% | 21.9% / 21.8% |
-| Validator | 1 FAIL (fix A), 10 WARN, 101 PASS | same | same |
+| Ball jumps > 50 m/s (in-play unknown, not split) | 154 of 88,096 steps (max 1,321 m/s) | 121 of 83,104 (max 700 m/s) | 106 of 97,277 (max 500 m/s) |
+| Validator (after `d88a63e`) | **0 FAIL, 11 WARN, 100 PASS** | same | same |
 
-The WARNs are the same 10 categories in every game: five metadata fields missing (anonymized source), no `speed`, jumps > 12 m/s, jumps > 50 m/s, ball tracked on 59–68% of frames, and 5 / 10 / 12 events slightly off the pitch. The y-axis test passes on all three games; events lie a median 0.33 / 0.34 / 0.00 m from the acting player (32.7 / 36.6 / 38.6 m if mirrored). In Game 3 the events sit exactly on the tracked player.
+The WARNs are the same 11 categories in every game: five metadata fields missing (anonymized source), no `speed`, player jumps > 12 m/s, player jumps > 50 m/s, ball tracked on 59–68% of frames, ball jumps > 50 m/s (in-play unknown, not split), and 5 / 10 / 12 events slightly off the pitch. The y-axis test passes on all three games; events lie a median 0.33 / 0.34 / 0.00 m from the acting player (32.7 / 36.6 / 38.6 m if mirrored). In Game 3 the events sit exactly on the tracked player.
 
-**PNGs** (`data/figures/metrica/`): the kick-off and t = 1500 s of both periods for each game. Game 2 P1 / P2 and Game 3 P2 show clean kick-off shapes with the ball at the centre spot. In Game 3 P1 the ball is 0.9 m from the centre and both teams are in their own halves. They were rendered with the unmodified `plot()` on a scratch copy without the null `in_play` column, until fix C is merged.
+**PNGs** (`data/figures/metrica/`): the kick-off and t = 1500 s of both periods for each game. Game 2 P1 / P2 and Game 3 P2 show clean kick-off shapes with the ball at the centre spot. In Game 3 P1 the ball is 0.9 m from the centre and both teams are in their own halves. They were rendered with the unmodified `plot()` on a scratch copy without the null `in_play` column, before fix C was merged. Since `d88a63e`, `scripts/plot_frame.py` renders Metrica frames directly (checked on Game 2's kick-off).
+
+### Re-validation after the shared fixes (`main` @ `d88a63e`, 2026-11-11)
+
+`data/metrica` was rebased onto `main` with fixes A–D. The standardized output was not regenerated, because the converter is unchanged and fix D only changes wording.
+
+| | Game 1 | Game 2 | Game 3 |
+|---|---|---|---|
+| Validator | **0 FAIL · 11 WARN · 100 PASS** | **0 FAIL · 11 WARN · 100 PASS** | **0 FAIL · 11 WARN · 100 PASS** |
+| Event frames found in tracking (fix A) | 1,745 of 1,745 | 1,935 of 1,935 | 3,620 of 3,620 |
+| **New WARN:** ball jumps > 50 m/s, in-play unknown, not split (fix B) | 154 of 88,096 steps (0.17%), max 1,321 m/s | 121 of 83,104 (0.15%), max 700 m/s | 106 of 97,277 (0.11%), max 500 m/s |
+
+- **The event-frame FAIL is gone.** Every event frame is now checked against tracking frames.
+- **The new WARN is fix B working as intended.** Before, these steps were all counted as "dead" because `in_play` is null, so the check never warned. They are single-frame ball jumps between consecutive tracked frames, e.g. Game 1's first frames, where the ball goes from the kick-off taker to the receiver. Without an in-play flag, live-ball glitches can't be told apart from dead-ball resets. **They are kept as delivered, not smoothed or removed.**
+- The other 10 WARNs, frozen player-time (0.32% / 0.23% / 0.29%) and anomaly counts are unchanged.
+- Tests: `tests/test_validate_dataset.py` passes 7 of 7; `tests/test_metrica_y_axis.py` passes 3 of 3.
 
 ## Summary of findings
 
