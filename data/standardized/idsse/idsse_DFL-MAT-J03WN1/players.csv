@@ -1,0 +1,30 @@
+player_id,team_id,source_player_id,name,jersey_number,position,starting
+idsse_DFL-OBJ-0026NY,idsse_DFL-CLU-00000B,DFL-OBJ-0026NY,Lukáš Hrádecký,1,TW,true
+idsse_DFL-OBJ-0001UP,idsse_DFL-CLU-00000B,DFL-OBJ-0001UP,Jonathan Glao Tah,4,IVR,true
+idsse_DFL-OBJ-J01B8R,idsse_DFL-CLU-00000B,DFL-OBJ-J01B8R,Mitchel Bakker,5,LV,true
+idsse_DFL-OBJ-J013O2,idsse_DFL-CLU-00000B,DFL-OBJ-J013O2,Sardar Azmoun,9,STZ,true
+idsse_DFL-OBJ-0002LI,idsse_DFL-CLU-00000B,DFL-OBJ-0002LI,Nadiem Amiri,11,DML,true
+idsse_DFL-OBJ-002GAR,idsse_DFL-CLU-00000B,DFL-OBJ-002GAR,Edmond Fayçal Tapsoba,12,IVL,true
+idsse_DFL-OBJ-J01K4C,idsse_DFL-CLU-00000B,DFL-OBJ-J01K4C,Noah Mbamba-Muanda,18,DMR,false
+idsse_DFL-OBJ-002G02,idsse_DFL-CLU-00000B,DFL-OBJ-002G02,Moussa Diaby,19,OLM,true
+idsse_DFL-OBJ-J01KDN,idsse_DFL-CLU-00000B,DFL-OBJ-J01KDN,Amine Adli,21,ORM,true
+idsse_DFL-OBJ-J01G0J,idsse_DFL-CLU-00000B,DFL-OBJ-J01G0J,Adam Hložek,23,HR,false
+idsse_DFL-OBJ-002G8H,idsse_DFL-CLU-00000B,DFL-OBJ-002G8H,Exequiel Alejandro Palacios,25,DMR,true
+idsse_DFL-OBJ-002GBK,idsse_DFL-CLU-00000B,DFL-OBJ-002GBK,Florian Richard Wirtz,27,ZO,true
+idsse_DFL-OBJ-002GOI,idsse_DFL-CLU-00000B,DFL-OBJ-002GOI,Jeremie Agyekum Frimpong,30,RV,true
+idsse_DFL-OBJ-0001I0,idsse_DFL-CLU-00000S,DFL-OBJ-0001I0,Manuel Riemann-Lorenzen,1,TW,true
+idsse_DFL-OBJ-002GM0,idsse_DFL-CLU-00000S,DFL-OBJ-002GM0,Erhan Mašović,4,IVL,true
+idsse_DFL-OBJ-002G4G,idsse_DFL-CLU-00000S,DFL-OBJ-002G4G,Patrick Osterhage,6,DML,false
+idsse_DFL-OBJ-000172,idsse_DFL-CLU-00000S,DFL-OBJ-000172,Kevin Stöger,7,DML,true
+idsse_DFL-OBJ-000199,idsse_DFL-CLU-00000S,DFL-OBJ-000199,Anthony Losilla,8,DMR,true
+idsse_DFL-OBJ-00002Z,idsse_DFL-CLU-00000S,DFL-OBJ-00002Z,Simon Zoller,9,RA,false
+idsse_DFL-OBJ-0027LO,idsse_DFL-CLU-00000S,DFL-OBJ-0027LO,Philipp Förster,10,ZO,true
+idsse_DFL-OBJ-0027FG,idsse_DFL-CLU-00000S,DFL-OBJ-0027FG,Takuma Asano,11,RA,true
+idsse_DFL-OBJ-J014F7,idsse_DFL-CLU-00000S,DFL-OBJ-J014F7,Ivan Ordets,20,IVR,true
+idsse_DFL-OBJ-0028NB,idsse_DFL-CLU-00000S,DFL-OBJ-0028NB,Christopher Antwi-Adjei,22,LA,true
+idsse_DFL-OBJ-J016C3,idsse_DFL-CLU-00000S,DFL-OBJ-J016C3,Saidy Janko,23,RV,true
+idsse_DFL-OBJ-002GAV,idsse_DFL-CLU-00000S,DFL-OBJ-002GAV,Vasileios-Konstantinos Lampropoulos,24,DML,false
+idsse_DFL-OBJ-J01AQV,idsse_DFL-CLU-00000S,DFL-OBJ-J01AQV,Moritz Broschinski,29,STZ,false
+idsse_DFL-OBJ-0000XU,idsse_DFL-CLU-00000S,DFL-OBJ-0000XU,Dominique Heintz,30,LV,true
+idsse_DFL-OBJ-0028D6,idsse_DFL-CLU-00000S,DFL-OBJ-0028D6,Keven Schlotterbeck,31,LV,false
+idsse_DFL-OBJ-0000YV,idsse_DFL-CLU-00000S,DFL-OBJ-0000YV,Philipp Hofmann,33,STZ,true

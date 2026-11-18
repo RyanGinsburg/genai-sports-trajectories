@@ -1,6 +1,8 @@
-# Data (not in Git)
+# Data
 
-Everything in this folder except this README is git-ignored.
+`standardized/` and this README are tracked in Git so the team shares one copy of the
+converted data. `raw/`, `cache/` and `figures/` stay git-ignored. The repo must stay
+**private**: Metrica (no license) and WCSF (internal-only) may not be redistributed publicly.
 
 ```text
 raw/<dataset>/                      original files exactly as downloaded. Never edit,

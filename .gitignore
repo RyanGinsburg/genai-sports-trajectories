@@ -12,10 +12,13 @@ __pycache__/
 .vscode/
 .idea/
 
-# Data: raw files, loader caches and standardized output stay local.
-# Only data/README.md is tracked. Layout: data/raw|cache|standardized/<dataset>/
+# Data: raw files and loader caches stay local.
+# data/README.md and data/standardized/ are tracked (repo is private; Metrica
+# and WCSF are not licensed for public redistribution).
+# Layout: data/raw|cache|standardized/<dataset>/
 data/*
 !data/README.md
+!data/standardized/
 
 # Dataset archives and generated data files, wherever they end up
 *.zip
@@ -23,3 +26,4 @@ data/*
 *.parquet
 *.npy
 *.npz
+!data/standardized/**/*.parquet

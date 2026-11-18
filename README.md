@@ -21,7 +21,7 @@ but **every standardized output follows one shared format**:
 [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md).
 
 ```text
-data/                        all git-ignored except data/README.md
+data/                        git-ignored except data/README.md and data/standardized/
   raw/<dataset>/             original files, exactly as downloaded, never modified
   cache/<dataset>/           loaders' Parquet caches (safe to delete)
   standardized/<dataset>/<game_id>/   converter output in the shared format
@@ -89,4 +89,6 @@ it. Scripts can be run from any directory, for example:
 
 Raw PFF files that were accidentally committed early on were removed from the
 whole Git history on 2026-10-30. That rewrite changed every commit hash, so
-clones made before then must be deleted and re-cloned. Never commit data.
+clones made before then must be deleted and re-cloned. Never commit raw or cached
+data. `data/standardized/` is committed on purpose; keep the repo private (see
+[data/README.md](data/README.md)).

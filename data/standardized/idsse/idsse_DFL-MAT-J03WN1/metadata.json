@@ -1,0 +1,60 @@
+{
+  "game_id": "idsse_DFL-MAT-J03WN1",
+  "source_dataset": "idsse",
+  "source_game_id": "DFL-MAT-J03WN1",
+  "tracking_fps_original": 25.0,
+  "home_team_id": "idsse_DFL-CLU-00000S",
+  "away_team_id": "idsse_DFL-CLU-00000B",
+  "tracked_team_ids": [
+    "idsse_DFL-CLU-00000S",
+    "idsse_DFL-CLU-00000B"
+  ],
+  "tracking_type": "stadium_optical",
+  "coordinate_system": {
+    "origin": "pitch_centre",
+    "units": "m",
+    "x": "along pitch length",
+    "y": "across pitch width",
+    "y_positive": "left of +x direction (standard maths axes)",
+    "direction_normalized": false
+  },
+  "periods": [
+    {
+      "period": 1,
+      "home_attacks_positive_x": false,
+      "kickoff_offset_s": 0.0,
+      "period_start_basis": "source_official_start"
+    },
+    {
+      "period": 2,
+      "home_attacks_positive_x": true,
+      "kickoff_offset_s": 0.0,
+      "period_start_basis": "source_official_start"
+    }
+  ],
+  "competition": "Bundesliga",
+  "season": "2022/2023",
+  "date": "2023-05-27",
+  "home_team": "VfL Bochum 1848",
+  "away_team": "Bayer 04 Leverkusen",
+  "pitch_length_m": 105.0,
+  "pitch_width_m": 68.0,
+  "tracking_provider": "TRACAB Gen5 (ChyronHego) via DFL / Sportec Solutions",
+  "id_scope": "global",
+  "source_url": "https://doi.org/10.6084/m9.figshare.28196177",
+  "license": "CC BY 4.0",
+  "citation": "Bassek, Rein, Weber & Memmert (2025). An integrated dataset of spatiotemporal and event data in elite soccer. Scientific Data. https://doi.org/10.1038/s41597-025-04505-y",
+  "notes": [
+    "Match officials (3: referee and assistants) were tracked in the raw data but dropped.",
+    "The raw event feed has 83 'Delete' entries that retract earlier events but do not identify them. They are kept as event_type 'delete'; the retracted events cannot be identified and remain in events.csv.",
+    "quality_flag 'measured' = source-observed, not interpolated by us (no accuracy claim). Applied to every row: the source file is TRACAB in-stadium optical tracking ('positions_raw_observed') with no per-row flag.",
+    "Possession (ball.parquet possession_team_id, possession.csv) is the source's per-frame BallPossession flag: last team in possession, including dead-ball time.",
+    "Event timestamps come from the logged EventTime and are approximate (they can differ from the tracking by several seconds). The events 'frame' column (source CalculatedFrame / StartFrame), where present, is the precise alignment with tracking.",
+    "Event x/y are the source X-/Y-Position, which matches tracking; X-/Y-Source-Position is kept in source_event_qualifiers.",
+    "speed is the source value S converted from km/h to m/s. acceleration is the source value A (m/s²), which the source clips at ±8.",
+    "anomalies.csv (derived by us; tracking.parquet is unchanged): 0 position jumps > 50 m/s between consecutive frames and 487 frozen stretches (identical position for >= 1 s).",
+    "Period 2: kickoff_offset_s = 0 is DFL's official half start; at that first frame the ball is 29.2 m from the centre spot (ball dead)."
+  ],
+  "score": "3:0",
+  "venue": "Vonovia Ruhrstadion"
+}

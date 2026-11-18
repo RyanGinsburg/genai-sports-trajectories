@@ -1,0 +1,32 @@
+player_id,team_id,source_player_id,name,jersey_number,position,starting
+idsse_DFL-OBJ-J01K2L,idsse_DFL-CLU-000005,DFL-OBJ-J01K2L,Sadik Fofana,3,DMZ,false
+idsse_DFL-OBJ-002G68,idsse_DFL-CLU-000005,DFL-OBJ-002G68,James Alexander Lawrence,4,IVL,true
+idsse_DFL-OBJ-0000EJ,idsse_DFL-CLU-000005,DFL-OBJ-0000EJ,Johannes Geis,5,DMZ,true
+idsse_DFL-OBJ-0028T3,idsse_DFL-CLU-000005,DFL-OBJ-0028T3,Lino Tempelmann,6,ZO,true
+idsse_DFL-OBJ-002595,idsse_DFL-CLU-000005,DFL-OBJ-002595,Mats Møller Dæhli,10,OLM,true
+idsse_DFL-OBJ-0026IA,idsse_DFL-CLU-000005,DFL-OBJ-0026IA,Erik Wekesser,13,OLM,false
+idsse_DFL-OBJ-002FYC,idsse_DFL-CLU-000005,DFL-OBJ-002FYC,Fabian Nürnberger,15,LV,true
+idsse_DFL-OBJ-00008F,idsse_DFL-CLU-000005,DFL-OBJ-00008F,Christopher Wolfgang Georg August Schindler,16,IVR,true
+idsse_DFL-OBJ-002GG4,idsse_DFL-CLU-000005,DFL-OBJ-002GG4,Jens Castrop,17,ORM,true
+idsse_DFL-OBJ-00286U,idsse_DFL-CLU-000005,DFL-OBJ-00286U,Manuel Paul Wintzheimer,18,HL,false
+idsse_DFL-OBJ-0001BX,idsse_DFL-CLU-000005,DFL-OBJ-0001BX,Enrico Valentini,22,RV,false
+idsse_DFL-OBJ-J0178P,idsse_DFL-CLU-000005,DFL-OBJ-J0178P,Kwadwo Antwi Duah,23,STR,true
+idsse_DFL-OBJ-0001HW,idsse_DFL-CLU-000005,DFL-OBJ-0001HW,Christian Mathenia,26,TW,true
+idsse_DFL-OBJ-0001LJ,idsse_DFL-CLU-000005,DFL-OBJ-0001LJ,Jan Kwasi Gyamerah,28,RV,true
+idsse_DFL-OBJ-0028BZ,idsse_DFL-CLU-000005,DFL-OBJ-0028BZ,Christoph Daferner,33,STL,true
+idsse_DFL-OBJ-002G78,idsse_DFL-CLU-000005,DFL-OBJ-002G78,Lukas Schleimer,36,STR,false
+idsse_DFL-OBJ-J01H9X,idsse_DFL-CLU-00000P,DFL-OBJ-J01H9X,Ao Tanaka,4,DMR,true
+idsse_DFL-OBJ-002GM9,idsse_DFL-CLU-00000P,DFL-OBJ-002GM9,Christoph Klarer,5,IVL,true
+idsse_DFL-OBJ-002GM1,idsse_DFL-CLU-00000P,DFL-OBJ-002GM1,Kristoffer Paul Peterson,7,ORM,false
+idsse_DFL-OBJ-J01KJ5,idsse_DFL-CLU-00000P,DFL-OBJ-J01KJ5,Michal Karbownik,8,LV,true
+idsse_DFL-OBJ-002FXT,idsse_DFL-CLU-00000P,DFL-OBJ-002FXT,Dawid Igor Kownacki,9,STZ,true
+idsse_DFL-OBJ-0000F8,idsse_DFL-CLU-00000P,DFL-OBJ-0000F8,Felix Klaus,11,ORM,true
+idsse_DFL-OBJ-002GMO,idsse_DFL-CLU-00000P,DFL-OBJ-002GMO,Tim Christopher Oberdorf,15,IVR,true
+idsse_DFL-OBJ-0026RH,idsse_DFL-CLU-00000P,DFL-OBJ-0026RH,Emmanuel Iyoha,19,OLM,true
+idsse_DFL-OBJ-002G5J,idsse_DFL-CLU-00000P,DFL-OBJ-002G5J,Shinta Karl Appelkamp,23,ZO,true
+idsse_DFL-OBJ-0000NZ,idsse_DFL-CLU-00000P,DFL-OBJ-0000NZ,Matthias Jürgen Zimmermann,25,RV,true
+idsse_DFL-OBJ-00008K,idsse_DFL-CLU-00000P,DFL-OBJ-00008K,Rouwen Hennings,28,STZ,false
+idsse_DFL-OBJ-00028V,idsse_DFL-CLU-00000P,DFL-OBJ-00028V,Marcel Sobottka,31,DML,true
+idsse_DFL-OBJ-0028FW,idsse_DFL-CLU-00000P,DFL-OBJ-0028FW,Florian Kastenmeier,33,TW,true
+idsse_DFL-OBJ-J01CP5,idsse_DFL-CLU-00000P,DFL-OBJ-J01CP5,Nicolas Gavory,34,LV,false
+idsse_DFL-OBJ-J01NQ8,idsse_DFL-CLU-00000P,DFL-OBJ-J01NQ8,Elione Fernandes Neto,46,ZO,false

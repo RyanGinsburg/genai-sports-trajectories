@@ -1,0 +1,33 @@
+player_id,team_id,source_player_id,name,jersey_number,position,starting
+idsse_DFL-OBJ-0002BO,idsse_DFL-CLU-000008,DFL-OBJ-0002BO,Benno Schmitz,2,RV,true
+idsse_DFL-OBJ-0026ZI,idsse_DFL-CLU-000008,DFL-OBJ-0026ZI,Kristian Majdahl Pedersen,3,LV,false
+idsse_DFL-OBJ-0027B6,idsse_DFL-CLU-000008,DFL-OBJ-0027B6,Timo Bernd Hübers,4,IVR,true
+idsse_DFL-OBJ-002GKO,idsse_DFL-CLU-000008,DFL-OBJ-002GKO,Eric Martel,6,DMR,true
+idsse_DFL-OBJ-J01BGM,idsse_DFL-CLU-000008,DFL-OBJ-J01BGM,Dejan Ljubicic,7,ORM,true
+idsse_DFL-OBJ-J01DVC,idsse_DFL-CLU-000008,DFL-OBJ-J01DVC,Denis Huseinbašić,8,ZO,false
+idsse_DFL-OBJ-0027AX,idsse_DFL-CLU-000008,DFL-OBJ-0027AX,Florian Kainz,11,ZO,true
+idsse_DFL-OBJ-00012X,idsse_DFL-CLU-000008,DFL-OBJ-00012X,Jonas Armin Hector,14,LV,true
+idsse_DFL-OBJ-0027V2,idsse_DFL-CLU-000008,DFL-OBJ-0027V2,Kingsley Schindler,17,RV,false
+idsse_DFL-OBJ-0002HE,idsse_DFL-CLU-000008,DFL-OBJ-0002HE,Marvin Schwäbe,20,TW,true
+idsse_DFL-OBJ-J01D1W,idsse_DFL-CLU-000008,DFL-OBJ-J01D1W,Julian Jeffrey Gaston Chabot,24,IVL,true
+idsse_DFL-OBJ-002GBW,idsse_DFL-CLU-000008,DFL-OBJ-002GBW,Tim Lemperle,25,STZ,false
+idsse_DFL-OBJ-000270,idsse_DFL-CLU-000008,DFL-OBJ-000270,Davie Selke,27,STZ,true
+idsse_DFL-OBJ-002G4A,idsse_DFL-CLU-000008,DFL-OBJ-002G4A,Ellyes Joris Skhiri,28,DML,true
+idsse_DFL-OBJ-002G89,idsse_DFL-CLU-000008,DFL-OBJ-002G89,Jan Uwe Thielmann,29,STZ,false
+idsse_DFL-OBJ-0028BD,idsse_DFL-CLU-000008,DFL-OBJ-0028BD,Linton Maina,37,OLM,true
+idsse_DFL-OBJ-0027KL,idsse_DFL-CLU-00000G,DFL-OBJ-0027KL,Dayotchanculle Oswald Upamecano,2,IVR,true
+idsse_DFL-OBJ-J017RE,idsse_DFL-CLU-00000G,DFL-OBJ-J017RE,Matthijs de Ligt,4,IVL,true
+idsse_DFL-OBJ-0027G0,idsse_DFL-CLU-00000G,DFL-OBJ-0027G0,Benjamin Jacques Marcel Pavard,5,RV,true
+idsse_DFL-OBJ-0002F5,idsse_DFL-CLU-00000G,DFL-OBJ-0002F5,Joshua Walter Kimmich,6,DMR,true
+idsse_DFL-OBJ-0027G6,idsse_DFL-CLU-00000G,DFL-OBJ-0027G6,Serge David Gnabry,7,STZ,true
+idsse_DFL-OBJ-000191,idsse_DFL-CLU-00000G,DFL-OBJ-000191,Leon Christoph Goretzka,8,DML,false
+idsse_DFL-OBJ-0002AU,idsse_DFL-CLU-00000G,DFL-OBJ-0002AU,Leroy Aziz Sané,10,ORM,true
+idsse_DFL-OBJ-0026PM,idsse_DFL-CLU-00000G,DFL-OBJ-0026PM,Kingsley Junior Coman,11,OLM,true
+idsse_DFL-OBJ-0000RP,idsse_DFL-CLU-00000G,DFL-OBJ-0000RP,Eric Maxim Choupo-Moting,13,STZ,false
+idsse_DFL-OBJ-J015S4,idsse_DFL-CLU-00000G,DFL-OBJ-J015S4,Joao Pedro Cavaco Cancelo,22,DLM,false
+idsse_DFL-OBJ-0000IA,idsse_DFL-CLU-00000G,DFL-OBJ-0000IA,Thomas Müller,25,ZO,true
+idsse_DFL-OBJ-0002DR,idsse_DFL-CLU-00000G,DFL-OBJ-0002DR,Yann Sommer,27,TW,true
+idsse_DFL-OBJ-J01B8N,idsse_DFL-CLU-00000G,DFL-OBJ-J01B8N,Ryan Jiro Gravenberch,38,DML,true
+idsse_DFL-OBJ-J01N65,idsse_DFL-CLU-00000G,DFL-OBJ-J01N65,Mathys Henri Tel,39,STL,false
+idsse_DFL-OBJ-J01APO,idsse_DFL-CLU-00000G,DFL-OBJ-J01APO,Noussair Mazraoui,40,LV,true
+idsse_DFL-OBJ-002GCR,idsse_DFL-CLU-00000G,DFL-OBJ-002GCR,Jamal Musiala,42,ZO,false
