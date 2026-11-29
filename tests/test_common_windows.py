@@ -12,7 +12,7 @@ import pandas as pd
 
 from common_fixtures import run, synthetic_match
 from src.common.load import load_match
-from src.common.windows import FILTERS, PRESETS, count_windows, extract_preset, extract_windows
+from src.common.windows import FILTERS, PRESETS, count_preset, count_windows, extract_preset, extract_windows, preset_params
 
 
 def _count(m, **kw):
@@ -103,11 +103,29 @@ def test_parameter_errors():
 
 
 def test_presets():
-    assert PRESETS["gen_20s_2p5hz"] == {"rate_hz": 2.5, "input_s": 20.0, "horizon_s": 0.0, "stride_s": 20.0}
-    assert PRESETS["pred_7s_5hz"] == {"rate_hz": 5.0, "input_s": 2.0, "horizon_s": 5.0, "stride_s": 7.0}
+    assert PRESETS["gen_20s_2p5hz"] == {"rate_hz": 2.5, "input_s": 20.0, "horizon_s": 0.0, "stride_s": 20.0,
+                                        "train_stride_s": 10.0}
+    assert PRESETS["pred_7s_5hz"] == {"rate_hz": 5.0, "input_s": 2.0, "horizon_s": 5.0, "stride_s": 7.0,
+                                      "train_stride_s": 1.0}
+    for name, train_stride, eval_stride in (("gen_20s_2p5hz", 10.0, 20.0), ("pred_7s_5hz", 1.0, 7.0)):
+        assert preset_params(name, "train")["stride_s"] == train_stride
+        for sp in (None, "val", "test"):
+            assert preset_params(name, sp)["stride_s"] == eval_stride and "train_stride_s" not in preset_params(name, sp)
+    try:
+        preset_params("gen_20s_2p5hz", "dev")
+        raise RuntimeError("bad split accepted")
+    except ValueError:
+        pass
     m = load_match("wcsf_groningen_match1", tracking_columns=["quality_flag"])
     g = extract_preset(m, "gen_20s_2p5hz")
     p = extract_preset(m, "pred_7s_5hz")
+    assert len(extract_preset(m, "gen_20s_2p5hz", split="train")) == 201      # audit E2.4: WCSF 50% overlap
+    assert count_preset(m, "pred_7s_5hz", split="train").usable == 2643
+    # decision 2026-11-29: phase "auto" (best_phase) is the default -> WCSF samples on measured rows
+    p2 = g.period == 2
+    assert (g.quality[~p2] == 0).all() and (g.quality[p2] == 0).mean() > 0.95
+    w0 = extract_preset(m, "gen_20s_2p5hz", phase=0)
+    assert (w0.quality[w0.period == 2] == 0).mean() < 0.05
     assert g.xy.shape[1:] == (50, 22, 2) and len(g) == 98       # audit E2.2: WCSF 98
     assert p.xy.shape[1:] == (35, 22, 2) and p.input_frames == 10 and p.horizon_frames == 25
     assert g.valid.all() and p.valid.all()
@@ -119,8 +137,8 @@ def test_audit_counts_idsse_metrica():
                                        ("idsse_DFL-MAT-J03WN1", 5, "lt22", 68),
                                        ("metrica_sample_game_1", 54, "ball_miss", 206)):
         m = load_match(gid, tracking_columns=[])
-        assert count_windows(m, **PRESETS["gen_20s_2p5hz"]).usable == usable, gid
-        assert count_windows(m, **PRESETS["gen_20s_2p5hz"], filters=set(FILTERS) - {drop}).usable == without, gid
+        assert count_preset(m, "gen_20s_2p5hz").usable == usable, gid
+        assert count_preset(m, "gen_20s_2p5hz", filters=set(FILTERS) - {drop}).usable == without, gid
 
 
 if __name__ == "__main__":

@@ -76,24 +76,34 @@ def leave_one_match_out(game_ids: list[str] | None = None, val_game: str | None 
 
 
 def clip_count_table(presets: tuple[str, ...] = ("gen_20s_2p5hz", "pred_7s_5hz"),
-                     views: tuple[str, ...] = ("idsse_only", "all11"), **overrides):
-    """DataFrame of usable clip counts: one row per (preset, view, split), plus per-dataset columns."""
+                     views: tuple[str, ...] = ("idsse_only", "all11"), split_strides: bool = True,
+                     **overrides):
+    """(table, per_match) DataFrames of usable clip counts per (preset, view, split).
+
+    split_strides=True: train uses the preset's train_stride_s (overlap), val/test its
+    stride_s (no overlap). False: every split uses stride_s (the audit's no-overlap counts).
+    """
     import pandas as pd
 
     from src.common.load import load_match
-    from src.common.windows import PRESETS, count_windows, frame_flags
+    from src.common.windows import count_windows, frame_flags, preset_params
 
     rows = []
     for gid in list_game_ids():
         m = load_match(gid, tracking_columns=["player_id", "team_id"])
         ff = frame_flags(m)
+        cache = {}
         for p in presets:
-            c = count_windows(m, **{**PRESETS[p], **overrides}, _ff=ff)
             for vn in views:
                 sp = split_of(gid, vn)
-                if sp is not None:
-                    rows.append({"preset": p, "view": vn, "split": sp, "dataset": m.dataset, "game_id": gid,
-                                 "windows": c.windows, "usable": c.usable})
+                if sp is None:
+                    continue
+                key = (p, sp if split_strides else None)
+                if key not in cache:
+                    cache[key] = count_windows(m, **{**preset_params(*key), **overrides}, _ff=ff)
+                c = cache[key]
+                rows.append({"preset": p, "view": vn, "split": sp, "dataset": m.dataset, "game_id": gid,
+                             "windows": c.windows, "usable": c.usable})
     df = pd.DataFrame(rows)
     tab = df.pivot_table(index=["preset", "view", "split"], columns="dataset", values="usable",
                          aggfunc="sum", fill_value=0)
@@ -107,10 +117,10 @@ def main() -> None:
     import pandas as pd
     tab, per_match = clip_count_table()
     with pd.option_context("display.width", 200, "display.max_columns", None):
-        print("usable clips per split (no overlap, audit filters on)")
+        print("usable clips per split (train: train_stride_s overlap; val/test: no overlap; audit filters on)")
         print(tab.to_string(index=False))
         print("\nper match")
-        print(per_match[per_match.view == "all11"].pivot_table(index="game_id", columns="preset", values="usable")
+        print(per_match[per_match.view == "all11"].pivot_table(index=["game_id", "split"], columns="preset", values="usable")
               .to_string())
 
 

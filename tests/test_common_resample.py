@@ -72,7 +72,7 @@ def test_best_phase_wcsf_windows():
     # P1: even period frames are measured; P2 starts at timeline index 28014 (= 2 mod 4), and its
     # measured rows are on odd period frames, so any odd window phase (1 or 3) is best
     assert ph[1] in (0, 2) and ph[2] in (1, 3), ph
-    w0, w1 = extract_preset(m, "gen_20s_2p5hz"), extract_preset(m, "gen_20s_2p5hz", phase=ph)
+    w0, w1 = extract_preset(m, "gen_20s_2p5hz", phase=0), extract_preset(m, "gen_20s_2p5hz", phase=ph)
     assert len(w0) == len(w1) == 98                         # phase never changes the counts
     p2 = w1.period == 2
     assert (w1.quality[~p2] == 0).all() and (w0.quality[~p2] == 0).all()

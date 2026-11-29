@@ -76,6 +76,7 @@ Tested with Python 3.14; 3.12 or newer is recommended.
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+git config core.hooksPath .githooks   # pre-commit data guard, once per clone (docs/SETUP.md)
 ```
 
 Raw data is not in Git. Each `docs/datasets/<dataset>.md` explains how to get

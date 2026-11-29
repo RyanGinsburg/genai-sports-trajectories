@@ -6,7 +6,8 @@
    (E6): anchors every 2 s from t0 = 1 s, velocity from t0 - 1 s, horizons 1/2/5/10 s,
    agents present on every frame of [t0 - 1 s, t0 + 10 s] in one period.
 2. Usable clip counts, gen_20s_2p5hz (20 s, no overlap): per match (E2.2), total 888 and
-   606 / 88 / 194 by split (E2.4).
+   606 / 88 / 194 by split (E2.4); and train with the preset's 50% overlap (train_stride_s
+   = 10 s): 1,205 = IDSSE 770 / Metrica 234 / WCSF 201 (E2.4).
 Prints each reproduced value next to the report's and flags differences above 5%.
 Exit 1 if any value differs by more than 5%.
 """
@@ -34,6 +35,7 @@ REPORT_CLIPS = {"idsse_DFL-MAT-J03WMX": 115, "idsse_DFL-MAT-J03WN1": 5, "idsse_D
                 "idsse_DFL-MAT-J03WR9": 114, "metrica_sample_game_1": 54, "metrica_sample_game_2": 61,
                 "metrica_sample_game_3": 79, "wcsf_groningen_match1": 98}
 REPORT_SPLIT = {"train": 606, "val": 88, "test": 194}
+REPORT_TRAIN_50 = {"idsse": 770, "metrica": 234, "wcsf_groningen": 201, "total": 1205}
 TOL = 0.05
 
 
@@ -66,12 +68,18 @@ def main() -> int:
             cmp(f"{name} FDE {h} s", fde, ref[h][1], bad)
 
     print("2. gen_20s_2p5hz usable clips (20 s, no overlap)")
-    _, per = clip_count_table(presets=("gen_20s_2p5hz",), views=("all11",))
+    _, per = clip_count_table(presets=("gen_20s_2p5hz",), views=("all11",), split_strides=False)
     for gid, want in REPORT_CLIPS.items():
         cmp(gid, int(per.loc[per.game_id == gid, "usable"].iloc[0]), want, bad)
     cmp("total, all 11", int(per.usable.sum()), 888, bad)
     for sp, want in REPORT_SPLIT.items():
         cmp(f"all11 {sp}", int(per.loc[per.split == sp, "usable"].sum()), want, bad)
+    print("3. gen_20s_2p5hz train with train_stride_s = 10 s (50% overlap)")
+    _, per50 = clip_count_table(presets=("gen_20s_2p5hz",), views=("all11",))
+    tr = per50[per50.split == "train"]
+    for ds, want in REPORT_TRAIN_50.items():
+        got = int(tr.usable.sum()) if ds == "total" else int(tr.loc[tr.dataset == ds, "usable"].sum())
+        cmp(f"all11 train 50% {ds}", got, want, bad)
     print("RESULT:", "all within 5%" if not bad else f"MISMATCHES: {bad}")
     return 1 if bad else 0
 

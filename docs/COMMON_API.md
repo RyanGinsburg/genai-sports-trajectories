@@ -28,7 +28,7 @@ team attacks +x in every period.
 
 Scripts: `scripts/common_smoke.py` (end to end on one match),
 `scripts/common_verify_audit.py` (reproduces the audit numbers), `python -m src.common.splits`
-(clip counts per split). Tests: `tests/test_common_*.py`, plain runner
+(clip counts per split). Setup, including the pre-commit hook: `docs/SETUP.md`. Tests: `tests/test_common_*.py`, plain runner
 (`.venv/bin/python tests/test_common_windows.py`).
 
 ---
@@ -100,9 +100,10 @@ to the heuristic and `order_guessed` is True for it.
 
 | Function | Inputs | Output | Notes |
 |---|---|---|---|
-| `extract_windows(match, *, rate_hz, input_s, horizon_s=0, stride_s=None, filters=None, dead_ball_max=0.20, phase=0)` | **native-rate** `Match`; lengths in s; `stride_s` default = window length (no overlap); `filters` = names to apply (default all six; `[]` = none); `phase` int or `{period: int}` | `Windows` | Total length = `input_s + horizon_s` (Track A: `horizon_s=0`). Every length must be whole frames at `rate_hz` and at the native rate; the stride must be a multiple of the resampling stride. |
+| `extract_windows(match, *, rate_hz, input_s, horizon_s=0, stride_s=None, filters=None, dead_ball_max=0.20, phase="auto")` | **native-rate** `Match`; lengths in s; `stride_s` default = window length (no overlap); `filters` = names to apply (default all six; `[]` = none); `phase` `"auto"` (= `resample.best_phase`), int or `{period: int}` | `Windows` | Total length = `input_s + horizon_s` (Track A: `horizon_s=0`). Every length must be whole frames at `rate_hz` and at the native rate; the stride must be a multiple of the resampling stride. |
 | `count_windows(...)` | same | `WindowCounts` | Filters only, nothing materialized. Logs the counts per reason (logger `src.common.windows`, INFO). |
-| `extract_preset(match, name, **overrides)` / `count_preset` | preset name | as above | |
+| `extract_preset(match, name, split=None, **overrides)` / `count_preset` | preset name; `split` `"train"` / `"val"` / `"test"` / `None` | as above | `train` uses `train_stride_s`; `val`, `test` and `None` use `stride_s` (no overlap) |
+| `preset_params(name, split=None)` | | dict of `extract_windows` arguments | |
 | `frame_flags(match)`, `window_flags(ff, L, stride)` | | per-frame / per-window flags | Ported from `scripts/analysis/clip_budget.py` |
 
 **Timeline:** P1 then P2 on the native grid. Windows start at frame 0 and step by the
@@ -120,12 +121,22 @@ stride, as in the audit.
 | `anomaly` | any frame lies inside an `anomalies.csv` interval (any player) |
 | `ball_miss` | any frame has no ball row |
 
-**Presets** (no overlap; pass `stride_s` to overlap, e.g. `stride_s=10` for 50% in Track A train):
+**Presets** (decision 2026-11-29: overlapping train windows, non-overlapping val/test):
 
-| Preset | rate | input | horizon | frames | stride |
-|---|---|---|---|---|---|
-| `gen_20s_2p5hz` (Track A) | 2.5 Hz | 20 s | 0 | 50 | 20 s |
-| `pred_7s_5hz` (Track B) | 5 Hz | 2 s | 5 s | 10 + 25 | 7 s |
+| Preset | rate | input | horizon | frames | `train_stride_s` (train) | `stride_s` (val, test) |
+|---|---|---|---|---|---|---|
+| `gen_20s_2p5hz` (Track A) | 2.5 Hz | 20 s | 0 | 50 | 10 s (50% overlap) | 20 s |
+| `pred_7s_5hz` (Track B) | 5 Hz | 2 s | 5 s | 10 + 25 | 1 s | 7 s |
+
+Overlapping train windows share frames, so they are not independent samples. Val and test
+never overlap.
+
+**Sampling phase** (decision 2026-11-29): `phase="auto"` by default, i.e.
+`resample.best_phase`, which puts samples on `measured` rows where a match has both
+`measured` and `interpolated` rows. It returns `{}` (phase 0) for IDSSE (100% measured) and
+Metrica (no flag), so only **WCSF** changes: `{1: 0, 2: 3}` at 2.5 Hz and 5 Hz. The share of
+`measured` samples is then 100% in P1 and 96.3% in P2 (`gen_20s_2p5hz`); with `phase=0`
+P2 would be only 3.7%. The phase never changes the counts.
 
 **`Windows`** (W windows, T samples, S slots):
 
@@ -163,14 +174,20 @@ With the default filters every window has exactly 11 + 11 players on every sampl
 | `idsse_only` | J03WN1, J03WOY, J03WPY, J03WQQ, J03WR9 | J03WOH | J03WMX |
 | `all11` | those 5 + Metrica G1, G2 + WCSF | J03WOH | J03WMX + Metrica G3 |
 
-Usable clips (default filters, no overlap):
+`clip_count_table(..., split_strides=True)`: train uses `train_stride_s`, val/test `stride_s`.
+`split_strides=False` puts every split on `stride_s` (the audit's no-overlap counts).
+
+Usable clips (default filters; train with `train_stride_s`, val/test without overlap):
 
 | Preset | View | train | val | test |
 |---|---|---|---|---|
-| `gen_20s_2p5hz` | `all11` | 606 (IDSSE 393, Metrica 115, WCSF 98) | 88 | 194 (IDSSE 115, Metrica 79) |
-| `gen_20s_2p5hz` | `idsse_only` | 393 | 88 | 115 |
-| `pred_7s_5hz` | `all11` | 2,525 (IDSSE 1,480, Metrica 664, WCSF 381) | 339 | 815 (IDSSE 413, Metrica 402) |
-| `pred_7s_5hz` | `idsse_only` | 1,480 | 339 | 413 |
+| `gen_20s_2p5hz` | `all11` | 1,205 (IDSSE 770, Metrica 234, WCSF 201) | 88 | 194 (IDSSE 115, Metrica 79) |
+| `gen_20s_2p5hz` | `idsse_only` | 770 | 88 | 115 |
+| `pred_7s_5hz` | `all11` | 17,550 (IDSSE 10,249, Metrica 4,658, WCSF 2,643) | 339 | 815 (IDSSE 413, Metrica 402) |
+| `pred_7s_5hz` | `idsse_only` | 10,249 | 339 | 413 |
+
+The `gen_20s_2p5hz` train count equals the audit's 50%-overlap figure (E2.4). Without
+overlap, train would be 606 (`gen`) / 2,525 (`pred`), as in the audit's 888 = 606 + 88 + 194.
 
 ## `metrics.py`
 
@@ -218,9 +235,9 @@ errors. **Compare ADE only at the same rate.**
   touchline is unconfirmed (`docs/datasets/wcsf_groningen.md`). `y_sign_confirmed=False`.
   Left/right labels for this match may be mirrored.
 - **WCSF sampling phase.** Half of WCSF's rows are source-interpolated. With the default
-  `phase=0`, 100% of P1 samples but only 3.7% (2.5 Hz) / 4.5% (5 Hz) of P2 samples are
-  `measured`. `phase=resample.best_phase(m, rate)` gives 100% / 96.3% (2.5 Hz). The phase
-  does not change the counts. Default left at 0 pending a decision.
+  `phase="auto"` (decided 2026-11-29), P1 samples are 100% `measured` and P2 samples 96.3%
+  (2.5 Hz). The remaining 3.7% are P2 rows where the source's 25 Hz samples fall on even
+  frames (cause not investigated, audit E2.1).
 - **Guessed player order** in Metrica G1, G2 and WCSF (`mean_position`), and for the
   outfield players of Metrica G3. Slots are not stable identities across windows. The GK
   heuristic agrees with the WCSF goalkeepers named in the converter notes in 98/98 (home) and

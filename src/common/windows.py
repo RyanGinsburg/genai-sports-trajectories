@@ -22,9 +22,14 @@ T = (input_s + horizon_s) * rate_hz. phase is one offset or {period: offset}; it
 moves the samples inside the window (filters and counts are unchanged). Window starts
 are multiples of the resampling stride on the concatenated timeline (checked), so the
 phase relative to each period's frame 0 also depends on the earlier periods' lengths.
-The per-sample quality_flag is returned. This matters for WCSF only: with phase 0,
-P1 samples are 100% `measured` but P2 samples only 3.7% (gen_20s_2p5hz); with
-resample.best_phase ({1: 0, 2: 3}; {1: 0, 2: 1} is equivalent) they are 100% and 96.3%.
+The per-sample quality_flag is returned. Default phase="auto" = resample.best_phase:
+the phase per period with the most `measured` rows. It is {} (phase 0) for IDSSE (all
+measured) and Metrica (no flag), and {1: 0, 2: 3} for WCSF at 2.5 and 5 Hz (decision
+2026-11-29). With phase 0, WCSF P2 samples would be only 3.7% `measured` (gen_20s_2p5hz);
+with auto they are 96.3% (P1: 100% either way).
+
+Presets carry stride_s (val/test, no overlap) and train_stride_s (train, overlapping);
+extract_preset / count_preset pick one by `split`.
 
 The match must be at its native rate (filters need native frames). Normalize the
 attack direction before extracting if wanted (normalize.normalize_match).
@@ -49,10 +54,10 @@ DEAD_BALL_MAX = 0.20
 QUALITY_CODES = {"measured": 0, "estimated": 1, "interpolated": 2}   # -1 = no row or no flag
 
 PRESETS = {
-    # Track A: 20 s clips at 2.5 Hz (50 frames), no overlap (pass stride_s=10 for 50% overlap in train).
-    "gen_20s_2p5hz": {"rate_hz": 2.5, "input_s": 20.0, "horizon_s": 0.0, "stride_s": 20.0},
-    # Track B: 2 s input (10 frames) + 5 s horizon (25 frames) at 5 Hz, no overlap by default.
-    "pred_7s_5hz": {"rate_hz": 5.0, "input_s": 2.0, "horizon_s": 5.0, "stride_s": 7.0},
+    # Track A: 20 s clips at 2.5 Hz (50 frames); train 50% overlap, val/test none.
+    "gen_20s_2p5hz": {"rate_hz": 2.5, "input_s": 20.0, "horizon_s": 0.0, "stride_s": 20.0, "train_stride_s": 10.0},
+    # Track B: 2 s input (10 frames) + 5 s horizon (25 frames) at 5 Hz; train stride 1 s, val/test none.
+    "pred_7s_5hz": {"rate_hz": 5.0, "input_s": 2.0, "horizon_s": 5.0, "stride_s": 7.0, "train_stride_s": 1.0},
 }
 
 
@@ -158,6 +163,15 @@ def window_flags(ff: dict, L: int, stride: int, dead_ball_max: float = DEAD_BALL
 
 # ---------------------------------------------------------------- parameters
 
+def _auto_phase(match: Match, rate_hz: float, phase):
+    if isinstance(phase, str):
+        if phase != "auto":
+            raise ValueError(f"phase must be an int, a {{period: int}} dict or 'auto', got {phase!r}")
+        from src.common.resample import best_phase
+        return best_phase(match, rate_hz)
+    return phase
+
+
 def _resolve(rate_hz, input_s, horizon_s, stride_s, fps, filters, phase):
     rstride = stride_for(fps, rate_hz)
     total_s = input_s + horizon_s
@@ -191,8 +205,10 @@ class WindowCounts:
 
 def count_windows(match: Match, *, rate_hz: float, input_s: float, horizon_s: float = 0.0,
                   stride_s: float | None = None, filters=None, dead_ball_max: float = DEAD_BALL_MAX,
-                  phase: int | dict[int, int] = 0, _ff: dict | None = None) -> WindowCounts:
-    """Apply the filters and count windows (nothing is materialized). Logs counts per reason."""
+                  phase: int | dict[int, int] | str = "auto", _ff: dict | None = None) -> WindowCounts:
+    """Apply the filters and count windows (nothing is materialized). Logs counts per reason.
+    The phase never changes the counts; it is only validated here."""
+    phase = _auto_phase(match, rate_hz, phase)
     rstride, n_in, n_h, L, step, enabled = _resolve(rate_hz, input_s, horizon_s, stride_s, match.fps, filters, phase)
     ff = frame_flags(match) if _ff is None else _ff
     w = window_flags(ff, L, step, dead_ball_max)
@@ -281,8 +297,9 @@ def _native_dense(match: Match, pids: list[str], off: dict[int, int], n: dict[in
 
 def extract_windows(match: Match, *, rate_hz: float, input_s: float, horizon_s: float = 0.0,
                     stride_s: float | None = None, filters=None, dead_ball_max: float = DEAD_BALL_MAX,
-                    phase: int | dict[int, int] = 0) -> Windows:
+                    phase: int | dict[int, int] | str = "auto") -> Windows:
     """Filter and materialize windows sampled at rate_hz. See the module docstring."""
+    phase = _auto_phase(match, rate_hz, phase)
     rstride, n_in, n_h, L, step, enabled = _resolve(rate_hz, input_s, horizon_s, stride_s, match.fps, filters, phase)
     ff = frame_flags(match)
     counts = count_windows(match, rate_hz=rate_hz, input_s=input_s, horizon_s=horizon_s, stride_s=stride_s,
@@ -347,9 +364,24 @@ def extract_windows(match: Match, *, rate_hz: float, input_s: float, horizon_s: 
     )
 
 
-def count_preset(match: Match, preset: str, **overrides) -> WindowCounts:
-    return count_windows(match, **{**PRESETS[preset], **overrides})
+SPLIT_NAMES = (None, "train", "val", "test")
 
 
-def extract_preset(match: Match, preset: str, **overrides) -> Windows:
-    return extract_windows(match, **{**PRESETS[preset], **overrides})
+def preset_params(preset: str, split: str | None = None) -> dict:
+    """Window parameters of a preset for a split: train uses train_stride_s (overlap),
+    val / test / None use stride_s (no overlap)."""
+    if split not in SPLIT_NAMES:
+        raise ValueError(f"split must be one of {SPLIT_NAMES}, got {split!r}")
+    p = dict(PRESETS[preset])
+    ts = p.pop("train_stride_s")
+    if split == "train":
+        p["stride_s"] = ts
+    return p
+
+
+def count_preset(match: Match, preset: str, split: str | None = None, **overrides) -> WindowCounts:
+    return count_windows(match, **{**preset_params(preset, split), **overrides})
+
+
+def extract_preset(match: Match, preset: str, split: str | None = None, **overrides) -> Windows:
+    return extract_windows(match, **{**preset_params(preset, split), **overrides})
