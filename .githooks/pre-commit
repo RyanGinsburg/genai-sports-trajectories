@@ -1,0 +1,6 @@
+#!/bin/sh
+# Blocks committing data (scripts/check_no_data.py). Install: git config core.hooksPath .githooks
+root="$(git rev-parse --show-toplevel)"
+py="$root/.venv/bin/python"
+[ -x "$py" ] || py="python3"
+exec "$py" "$root/scripts/check_no_data.py"

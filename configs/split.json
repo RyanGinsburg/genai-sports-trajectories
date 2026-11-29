@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "description": "Match-level splits shared by Track A and Track B (docs/COMMON_API.md). Leave-matches-out: a match is in exactly one split per view. Proposed in docs/feasibility_report.md E2.4.",
+  "views": {
+    "idsse_only": {
+      "use": "Track A (hosted fine-tuning: IDSSE only, the only dataset licensed for redistribution)",
+      "train": [
+        "idsse_DFL-MAT-J03WN1",
+        "idsse_DFL-MAT-J03WOY",
+        "idsse_DFL-MAT-J03WPY",
+        "idsse_DFL-MAT-J03WQQ",
+        "idsse_DFL-MAT-J03WR9"
+      ],
+      "val": ["idsse_DFL-MAT-J03WOH"],
+      "test": ["idsse_DFL-MAT-J03WMX"]
+    },
+    "all11": {
+      "use": "Track B (local training, all 11 matches)",
+      "train": [
+        "idsse_DFL-MAT-J03WN1",
+        "idsse_DFL-MAT-J03WOY",
+        "idsse_DFL-MAT-J03WPY",
+        "idsse_DFL-MAT-J03WQQ",
+        "idsse_DFL-MAT-J03WR9",
+        "metrica_sample_game_1",
+        "metrica_sample_game_2",
+        "wcsf_groningen_match1"
+      ],
+      "val": ["idsse_DFL-MAT-J03WOH"],
+      "test": ["idsse_DFL-MAT-J03WMX", "metrica_sample_game_3"]
+    }
+  },
+  "upload_allowed_datasets": ["idsse"]
+}
