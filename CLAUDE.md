@@ -1,12 +1,38 @@
 # Repo rules for Claude Code sessions
 
 Research repo: can professional soccer player trajectories be represented as
-discrete movement tokens? **Current phase: data collection and standardization
-only.** Do not write tokenization, model, training, train/test-split or
-resampling code, even as a "next step". Stop and report when a task is done.
+discrete movement tokens? **Current phase: Phase 2 (two tracks on a shared
+base, see below and `PROJECT_PLAN.md`).** Phase 1 (data collection and
+standardization) is closed: 11 matches in `data/standardized/`. Only do what
+the current task's prompt asks; stop and report when a task is done.
 
-Usually one session works on **one dataset**, using the dataset prompt. Other
-sessions may be working on other datasets at the same time.
+In Phase 1, one session worked on **one dataset**, using the dataset prompt.
+
+## Phase 2 (authorized 2026-11-29)
+
+Shared base: `src/common/` (load, resample, normalize, player ordering,
+windowing, splits, metrics, baselines; numpy/pandas only), documented in
+`docs/COMMON_API.md`, split manifest in `configs/split.json`. Both tracks must
+use it, so their results are comparable. Change it only on a `common/*` branch.
+
+- **Track A**: fine-tune a hosted LLM on **IDSSE only** to generate player/ball
+  trajectories from text prompts, plus a viewer. Own chat and branch.
+- **Track B**: research experiment "coordinates vs movement tokens": small
+  Transformers trained locally (Mac), all 11 matches, ADE/FDE on held-out
+  matches, robustness to missing data. Own chat and branch.
+
+Authorized in Phase 2: windowing, resampling, splits, serialization,
+baselines, local model training (Track B only), and **preparing** training
+files for hosted fine-tuning (Track A).
+
+Still in force:
+- The schema is frozen; never touch `data/raw/`; no new data commits (see Rules).
+- **Agents never upload data to third parties** (hosted LLMs, APIs, cloud
+  storage, sharing links). Only the user or the research manager uploads.
+- **Metrica and WCSF are never prepared for upload**: no Track A training file
+  may contain them.
+- **DataStadium files are excluded entirely**: not read, converted or used.
+- Approval gates in the task prompt are real stops: end the turn and wait.
 
 ## Where things go
 
@@ -33,7 +59,7 @@ sessions may be working on other datasets at the same time.
 ## Rules
 
 - **Never modify, move, rename or delete anything in `data/raw/`.** If an archive needs unpacking, unpack it to `data/cache/<dataset>/`.
-- **Never commit `data/raw/`, `data/cache/` or `data/figures/`.** `.gitignore` excludes them; don't override that with `git add -f`. `data/standardized/` *is* committed (team decision, 2026-11-18) and the repo must stay private, because Metrica and WCSF can't be redistributed publicly. Commit re-converted output with the converter change that produced it.
+- **Never commit data.** `data/raw/`, `data/cache/` and `data/figures/` are git-ignored; don't override that with `git add -f`. `data/standardized/` stays tracked exactly as committed in `10c38e4` (team decision, 2026-11-18; the repo must stay private, because Metrica and WCSF can't be redistributed publicly), but **no new data commits** from Phase 2 on: no new or changed files under `data/`, and no windows, clips, serialized text or model files anywhere in the repo. The pre-commit hook (`scripts/check_no_data.py`, installed via `git config core.hooksPath .githooks`) blocks anything under `data/`, any `.parquet`/`.csv` over 1 MB and any file over 5 MB.
 - The output schema is [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md) and is **frozen** (2026-11-11). Every dataset uses it as is. If a dataset doesn't fit, propose the change to the user and wait. An approved change must update `src/schema.py`, re-run `scripts/validate_dataset.py` on every converted dataset, and add a change-log entry to `DATA_FORMAT.md`. Never let one converter quietly diverge.
 - **Phase 1 of every dataset must check the y-axis direction against evidence that doesn't depend on the coordinates themselves,** because `scripts/validate_dataset.py` cannot detect a mirrored y-axis: a converter that flips y consistently passes every check. Usable evidence includes the left/right side of throw-ins or wing play in the events, the left- or right-sided positions of known players (e.g. left back), or provider documentation confirmed by one of those. Record how it was checked in `docs/datasets/<dataset>.md`, and add a regression test like `tests/test_idsse_y_axis.py` once the converter exists.
 - **Never assume a period's first frame (frame 0) is the kickoff.** Check it against the ball (on the centre spot, starting to move) and the events. Record the source's definition in `kickoff_offset_s` / `period_start_basis` and note any disagreement in `notes`. In IDSSE it held physically in only 4 of 14 halves.
@@ -63,5 +89,6 @@ never raw files.
 
 ## Git
 
-Work on a branch named `data/<dataset>`, not on `main`. Commit only when the
-user asks.
+Work on a branch, not on `main`: `data/<dataset>` (Phase 1), `common/*` for the
+shared base, and one branch per Phase 2 track. Commit only when the user asks.
+Never push or upload unless the user asks.

@@ -17,9 +17,10 @@ forecasting with tokens against forecasting with coordinates.
 
 | Weeks | Focus |
 |---|---|
-| **1–2 (current)** | Data gathering, cleaning, standardization |
-| 3 | Movement tokenization |
-| 4 | Machine learning / trajectory prediction |
+| 1–2 (done) | Data gathering, cleaning, standardization |
+| 3 | Movement tokenization (superseded by Phase 2, Track B) |
+| 4 | Machine learning / trajectory prediction (superseded by Phase 2, Tracks A and B) |
+| **Phase 2 (current)** | Shared base, then Track A and Track B in parallel (see below) |
 
 ---
 
@@ -71,8 +72,43 @@ observed data separately.
 
 ---
 
+## Phase 2: two tracks on a shared base (authorized 2026-11-29)
+
+Weeks 1–2 (Phase 1, data) are closed with 11 standardized matches: IDSSE ×7
+(25 Hz), Metrica ×3 (25 Hz), WCSF Groningen ×1 (10 Hz). The feasibility audit
+is `docs/feasibility_report.md`. Phase 2 replaces the Week 3/4 plan above with
+two tracks that run in parallel, each in its own chat and branch:
+
+| | Track A: text-to-trajectory | Track B: coordinates vs movement tokens |
+|---|---|---|
+| Goal | Fine-tune a hosted LLM to generate player and ball trajectories from text prompts, plus a viewer | Research experiment: does a movement-token representation beat continuous coordinates? |
+| Data | **IDSSE only** (CC BY 4.0) | All 11 matches |
+| Models | Hosted fine-tuning; the agent only *prepares* the training files | Small Transformers trained locally on a Mac |
+| Evaluation | Held-out IDSSE matches | ADE/FDE on held-out matches, plus robustness to missing data |
+| Preset | `gen_20s_2p5hz` (20 s clips at 2.5 Hz) | `pred_7s_5hz` (2 s input, 5 s horizon at 5 Hz) |
+| Split view | `idsse_only` | `all11` (+ leave-one-match-out) |
+
+**Step 0, shared base (`src/common/`, `docs/COMMON_API.md`, `configs/split.json`).**
+Both tracks use the same loading, resampling, attack-direction normalization,
+player ordering, windowing and exclusion filters, split and metrics, so their
+results are comparable.
+
+**Authorized:** windowing, resampling, splits, serialization, baselines, local
+model training (Track B), and preparing training files for hosted fine-tuning
+(Track A).
+
+**Still in force:**
+- The schema (`docs/DATA_FORMAT.md`) is frozen, and converter output is not changed.
+- Never touch `data/raw/`. No new data commits: `data/standardized/` stays as committed; nothing new under `data/`, and no clips, serialized text or model files in the repo (a pre-commit hook enforces this).
+- Agents never upload data to third parties. Only the user or the research manager uploads.
+- Metrica and WCSF are never prepared for upload (not licensed for redistribution).
+- DataStadium files are excluded entirely.
+- Each step stops at its approval gate.
+
+---
+
 ## Working conventions
 
-- Code is organized by dataset under `datasets/`. Shared code should only be added when two datasets genuinely need it.
-- Raw and generated data never go into Git.
+- Code is organized by dataset under `datasets/`. Shared code should only be added when two datasets genuinely need it. Phase 2 code shared by both tracks lives in `src/common/`.
+- Raw and generated data never go into Git (`data/standardized/` stays as committed in `10c38e4`; no new data commits).
 - Use task branches, merged into `main`.
