@@ -100,7 +100,7 @@ def measured_share_by_phase(match: Match, target_hz: float) -> dict[int, dict[in
     if "quality_flag" not in t:
         return {}
     fi = frame_index(t["timestamp"], match.fps)
-    meas = (t["quality_flag"] == "measured").to_numpy()
+    meas = (t["quality_flag"] == "measured").fillna(False).to_numpy(dtype=bool)   # all-null flag (Metrica) -> not measured
     out = {}
     for p in sorted(t["period"].unique()):
         sel = (t["period"] == p).to_numpy()
