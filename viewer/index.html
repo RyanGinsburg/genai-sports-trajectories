@@ -212,7 +212,9 @@ function draw() {
   const i = Math.floor(S.pos), fr = c.frames[i];
   const t = fr.t != null ? fr.t + (S.pos - i) / c.rate_hz : c.t_start + S.pos / c.rate_hz;
   $("clock").textContent = fmtClock(t, c.period);
-  $("frameInfo").textContent = `frame ${i + 1} / ${c.frames.length}`;
+  const g0 = c.extra && c.extra.generated_from_frame;
+  const phase = c.source === "generated" ? (g0 && i < g0 ? " · observed" : " · generated") : "";
+  $("frameInfo").textContent = `frame ${i + 1} / ${c.frames.length}${phase}`;
   $("scrub").value = S.pos;
 }
 

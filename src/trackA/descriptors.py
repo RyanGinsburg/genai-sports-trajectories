@@ -192,3 +192,25 @@ def describe_clip(clip, ctx: MatchContext) -> dict:
     d = describe(clip.xy, clip.ball, clip.rate_hz, ctx.possession(clip), ctx.shots_in(clip), clip.pitch)
     d.update(clip_id=clip.clip_id, game_id=clip.game_id, split=clip.split, period=clip.period, t_start=clip.t_start)
     return d
+
+
+# ---------------------------------------------------------------- per-split cache (reference ranges)
+
+def split_descriptors(split: str, refresh: bool = False) -> pd.DataFrame:
+    """Descriptors of every real clip of a split, cached at data/processed/trackA/descriptors_<split>.parquet
+    (the same cache scripts/trackA/fit_caption_thresholds.py writes)."""
+    from pathlib import Path  # noqa: PLC0415
+
+    from src.trackA.clips import clips_from_match, load_normalized, split_games  # noqa: PLC0415
+    p = Path(__file__).resolve().parents[2] / "data" / "processed" / "trackA" / f"descriptors_{split}.parquet"
+    if p.exists() and not refresh:
+        return pd.read_parquet(p)
+    rows = []
+    for g in split_games(split):
+        m = load_normalized(g)
+        ctx = MatchContext(m)
+        rows += [describe_clip(c, ctx) for c in clips_from_match(m, split)]
+    df = pd.DataFrame(rows)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(p, index=False)
+    return df

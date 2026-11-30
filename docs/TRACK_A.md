@@ -46,11 +46,12 @@ Gate 2: captions and training file
 - **STOP: Gate 2**
 
 Gate 3: River scripts (dry run) and evaluation
-- [ ] 10. `scripts/trackA/river_train.py` (dry run default; `--run --max-usd`)
-- [ ] 11. `scripts/trackA/river_sample.py`
-- [ ] 12. `scripts/trackA/evaluate.py` + fake models (ground truth, constant velocity)
-- [ ] 13. List the training-format conflicts in the River docs and the source trusted; ask if unresolved
-- [ ] 14. Re-check every number; give the exact training command
+- [x] 9b. Gate 2 follow-ups: mixed default; "back and forth" wording; caption/mixed files rebuilt; commit 6749f9c
+- [x] 10. `scripts/trackA/river_train.py` (dry run default; `--run --max-usd`)
+- [x] 11. `scripts/trackA/river_sample.py` (dry run default; `--fake gt|cv` offline)
+- [x] 12. `scripts/trackA/evaluate.py` + fake models (ground truth, constant velocity)
+- [x] 13. List the training-format conflicts in the River docs and the source trusted; ask if unresolved
+- [x] 14. Re-check every number; give the exact training command
 - **STOP: Gate 3**
 
 ## Decisions
@@ -59,6 +60,7 @@ Gate 3: River scripts (dry run) and evaluation
 |---|---|
 | 2026-11-29 | Worktree without `data/raw`; the 15 raw-archive tests run from main before any merge |
 | 2026-11-29 | Gate 1: drop the labeled format from training; delta parse clamps, resyncs, reports drift |
+| 2026-11-29 | Gate 3: SFT-guide datum fields (`input_ids`, `target_tokens`, `weights`); `--last-position-weight 1.0` (the guide's code) |
 | 2026-11-29 | Gate 2: clamp margin stays at 5 m; default mode mixed for delta@0.5 and nolabel@0.5; "back and forth" wording for end_to_end + frequent turnovers; steering compares generated clips with real-clip reference ranges under the same possession proxy |
 
 ## Captions (Gate 2)
@@ -90,6 +92,102 @@ mixed at 0.5 m, so that only the representation differs (Gate 2 decision). Outpu
 - `weights` is 1.0 on completion tokens (incl. EOS) and 0.0 on the prompt.
 - Cost basis: all train tokens × the training price. This is conservative, because the docs
   don't say whether masked tokens are billed.
+
+## River scripts (Gate 3)
+
+Both scripts are **dry runs by default**: they validate, print the planned calls and the cost,
+and make no network call. A real call needs `--run`, `--max-usd N` and `RIVER_API_KEY` in the
+environment.
+
+- `river_client` is imported only under `--run`.
+- The first real call is `client.get_capabilities()`, which stops if the base model isn't
+  enabled for the key.
+- The spend cap is enforced client-side: River documents no spend-cap API.
+  - Training: each step is priced before it runs, and the run stops (saving a checkpoint)
+    before it would cross the cap.
+  - Sampling: each call is priced at its worst case (`max_tokens`) before it is sent.
+- Logs go through `RedactFilter` (the key and anything shaped like `rv_...`).
+- Outputs: `data/processed/river/runs/<name>/` (config, steps.jsonl, train.log,
+  checkpoints.json) and `data/processed/river/samples/<name>/` (prompts.jsonl, samples.jsonl).
+
+**Before installing:** check the package name against the quickstart on docs.river.ai
+(read 2026-11-29: `pip install river-client`, imported as `river_client`) **and** on PyPI
+(the project page should link back to river.ai / docs.river.ai). A wrong or look-alike name
+could install someone else's code into the venv that holds the API key.
+
+```bash
+# once, in the worktree
+.venv/bin/pip install river-client           # docs reference generated from river-client 0.17.1
+export RIVER_API_KEY=...                     # in the shell only, never in a file
+
+# training (default: mixed, delta @ 0.5 m, rank 32, lr 2e-4, batch 8, 3 epochs = 291 steps)
+.venv/bin/python scripts/trackA/river_train.py                                  # dry run
+.venv/bin/python scripts/trackA/river_train.py --run --max-usd 25               # est. $19.65
+.venv/bin/python scripts/trackA/river_train.py --format nolabel --run --max-usd 35   # est. $31.32
+
+# sampling + evaluation (checkpoint path printed at the end of training, mode="inference")
+.venv/bin/python scripts/trackA/river_sample.py --checkpoint river://... --run --max-usd 5   # worst case $2.60
+.venv/bin/python scripts/trackA/evaluate.py --samples data/processed/river/samples/<name>/samples.jsonl
+```
+
+### First real run: a $2 smoke test
+
+Run this before the full training, to check that the key, model access, the datum format,
+checkpoints and sampling all work end to end. The dry-run estimates are about $1.38 for
+training and $0.12 for sampling.
+
+```bash
+cd /Users/ryanginsburg/wt-track-a
+export RIVER_API_KEY=...
+# 1. training smoke: 20 steps (160 examples), 2 small val passes, final checkpoints only
+.venv/bin/python scripts/trackA/river_train.py --max-steps 20 --eval-every 10 --eval-examples 8 \
+    --save-every 0 --run-name smoke --run --max-usd 2
+#    -> data/processed/river/runs/smoke/: steps.jsonl (loss should go down), checkpoints.json
+# 2. sampling smoke on a handful of clips: 5 continuations + 1 caption prompt per steering side
+.venv/bin/python scripts/trackA/river_sample.py --checkpoint <final-inf path from checkpoints.json> \
+    --n-continue 5 --steer-per-side 1 --k-steer 1 --name smoke --run --max-usd 1
+# 3. check parsing and view the clips
+.venv/bin/python scripts/trackA/evaluate.py --samples data/processed/river/samples/smoke/samples.jsonl
+#    open viewer/index.html and load data/processed/river/eval/smoke/viewer/*.json
+```
+
+What to look at:
+- the validity rate (after 20 steps it may well be low; the format, not the quality, is being tested)
+- `stop_reason` in `samples.jsonl` (does sampling stop at `<|im_end|>`?)
+- that the checkpoint path is a `river://` path
+- the spend in the River Console against the script's estimate
+
+The full run without `--max-steps` is refused under `--max-usd 2` (estimate $19.65).
+
+### Best-of-k (optional)
+
+```bash
+.venv/bin/python scripts/trackA/river_sample.py --checkpoint river://... --best-of-k 5 --n-continue 20 \
+    --steer-per-side 0 --name bok5 --run --max-usd 2          # worst case $0.91
+.venv/bin/python scripts/trackA/evaluate.py --samples data/processed/river/samples/bok5/samples.jsonl
+```
+
+`--best-of-k K` (K = 3 to 5) draws K continuations for each of `--n-continue` test clips
+(default 20). `evaluate.py` detects prompts with several samples and reports, on the same
+prompts, the single-sample ADE/FDE (sample 0), minADE/minFDE over the K samples (each minimum
+taken separately per prompt) and constant velocity.
+
+Offline check of the evaluation: `river_sample.py --fake gt` / `--fake cv`, then `evaluate.py`
+(tests: `tests/test_trackA_evaluate.py`).
+
+### Where the River docs conflict on the training datum (read 2026-11-29)
+
+| # | Source A | Source B | Trusted | Status |
+|---|---|---|---|---|
+| 1 | Python reference, `Model.forward_backward`: `data` = "List of training samples, each with "input_ids" and "labels"" | SFT guide `make_datum`: `{"input_ids", "target_tokens", "weights"}`; SFT concepts: "River's core training data uses `input_ids`, optional `target_tokens`, and per-position `weights`" | SFT guide (runnable code, and the concepts page agrees). The reference says nothing about the `labels` format (shift, ignored positions), so `--datum-format labels` raises instead of guessing | Settled from the docs |
+| 2 | SFT guide code: `target_tokens = ids[1:] + [EOS]`, `weights = [0.0] * (len(prompt_ids) - 1) + [1.0] * (len(completion_ids) + 1)`, so the **last** position (target = an appended EOS after the EOS) has weight 1 | SFT concepts table: last position has target "—" and loss weight 0 | SFT guide code (`--last-position-weight 1.0`, exact reproduction of the documented example); `0.0` reproduces the concepts table | Decided by the user 2026-11-29: keep 1.0 |
+
+Not documented, worked around:
+- Whether sampling stops at EOS by itself. `river_sample.py` passes `stop=["<|im_end|>"]`
+  (the documented "Stop sequences" argument), caps `max_tokens` at 1.25 × the longest true
+  completion, and `evaluate.py` cuts text at EOS.
+- Whether loss-masked prompt tokens and `model.forward` (validation loss) are billed. The
+  estimates assume every token is billed at the training price.
 
 ## River facts used (from docs.river.ai, read 2026-11-29)
 
