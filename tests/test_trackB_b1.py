@@ -120,7 +120,20 @@ def test_window_cache_one_match():
     assert bool(d["y_sign_confirmed"]) and str(d["order_method"]) == "gk_label+jersey"
 
 
+def test_speed_filter():
+    from src.trackB.data import fast_windows, track_b_windows
+    xy = np.zeros((3, 35, 22, 2), np.float32)
+    xy[1, 20, 5, 0] = 2.9                         # 2.9 m in 0.2 s = 14.5 m/s: kept
+    xy[1, 21:, 5, 0] = 2.9
+    xy[2, 20:, 7, 1] = 3.1                        # 15.5 m/s: excluded
+    assert fast_windows(xy, 5.0).tolist() == [False, False, True]
+    d = track_b_windows("metrica_sample_game_2", "test")
+    assert int(d["n_before_speed_filter"]) == 321 and len(d["xy"]) == 321 - int(d["n_fast"]) > 0
+    assert len(d["period"]) == len(d["xy"]) == len(d["order_guessed"])
+    assert not fast_windows(d["xy"], 5.0).any()
+
+
 if __name__ == "__main__":
     sys.exit(run([test_folds_same_provider_val, test_grid_roundtrip_bounds, test_disp_feedback_bounded,
                   test_masks, test_masked_baselines_equal_common_at_r0, test_masked_baseline_cases,
-                  test_window_cache_one_match]))
+                  test_window_cache_one_match, test_speed_filter]))

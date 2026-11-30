@@ -2,9 +2,13 @@
 
     load_windows(game_id, "train")   # 1 s stride, overlapping  (split="train" of the preset)
     load_windows(game_id, "test")    # 7 s stride, no overlap   (used for val and test)
+    track_b_windows(game_id, kind)   # the same after the Track B speed filter (use this)
 
 Pipeline: load_match -> normalize_match -> extract_preset("pred_7s_5hz"). With the default
 filters every window has 11 + 11 players and the ball on all 35 samples; this is asserted.
+Track B speed filter (design §1, pre-registered): windows where any player moves faster than
+15 m/s between consecutive 5 Hz samples (a step > 3 m in 0.2 s) are excluded from train, val
+and test for every family. The cache keeps them; the filter is applied on loading.
 """
 
 from __future__ import annotations
@@ -21,6 +25,8 @@ PRESET = "pred_7s_5hz"
 KINDS = ("train", "test")
 CACHE_DIR = REPO_ROOT / "runs" / "cache" / "windows"
 CACHE_VERSION = 1
+MAX_SPEED_MS = 15.0
+PER_WINDOW = ("xy", "ball", "quality", "period", "t_start", "start_native", "order_guessed")
 
 
 def _phase_tag(phase) -> str:
@@ -77,3 +83,22 @@ def load_windows(game_id: str, kind: str, phase="auto", rebuild: bool = False) -
     np.savez(tmp, **d)
     tmp.replace(p)
     return d
+
+
+def fast_windows(xy: np.ndarray, rate_hz: float = 5.0, vmax: float = MAX_SPEED_MS) -> np.ndarray:
+    """(W,) bool: some player's speed between consecutive samples exceeds vmax (m/s)."""
+    if len(xy) == 0:
+        return np.zeros(0, bool)
+    v = np.linalg.norm(np.diff(np.asarray(xy, dtype=np.float64), axis=1), axis=-1) * rate_hz
+    return (v > vmax).any(axis=(1, 2))
+
+
+def track_b_windows(game_id: str, kind: str, phase="auto", rebuild: bool = False) -> dict:
+    """load_windows + the speed filter. Adds n_before_speed_filter and n_fast."""
+    d = load_windows(game_id, kind, phase, rebuild)
+    fast = fast_windows(d["xy"], float(d["rate_hz"]))
+    keep = ~fast
+    out = {k: (v[keep] if k in PER_WINDOW else v) for k, v in d.items()}
+    out["n_before_speed_filter"] = np.int64(len(fast))
+    out["n_fast"] = np.int64(fast.sum())
+    return out

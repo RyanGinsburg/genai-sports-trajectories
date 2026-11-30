@@ -1,7 +1,7 @@
 # Track B design: coordinates vs movement tokens (Gate B0)
 
-Status: **approved with changes, 2026-11-29** (revision 2). Fixed before any data was built
-or model trained; the analysis cannot be changed after results are seen. Anything not
+Status: **approved with changes, 2026-11-29** (revision 3, after B1). Fixed before any model
+was trained; the analysis cannot be changed after results are seen. Anything not
 listed as primary or pre-registered secondary is exploratory. Shared code: `src/common/`
 (`docs/COMMON_API.md`).
 
@@ -12,7 +12,10 @@ discrete). Revision 2: one-shot decoding for all families; identical absolute-po
 channel for A-disp and D; oracle quantization floors and error above the floor; fixed steps
 without checkpoint selection, same-provider validation, identical LR grid; pre-registered
 secondary hypotheses; training mask mixture including 0%. Run P1 first; P2 and P3 are
-decided after the B2 timing.
+decided after the B2 timing. Revision 3 (after B1, before any model was trained): LR grid
+moved to fold 1, fold 2 pre-registered as tuning-adjacent, H1 also reported without
+fold 2; scope stated as in-play windows; speed filter (> 15 m/s) pre-registered; scaling of
+the continuous displacement channel fixed.
 
 ## 1. Task and data
 
@@ -23,9 +26,22 @@ decided after the B2 timing.
   "attack-right" normalization; the away team attacks −x) → `extract_preset(m,
   "pred_7s_5hz", split=...)`. Train windows: `split="train"` (1 s stride, overlapping).
   Val/test windows: `split="test"` (7 s stride, no overlap).
-- Coordinates: metres in the data. Continuous inputs and targets are scaled isotropically
-  by 1/52.5 on both axes (pitch half-length; all 11 matches are 105 × 68 m), so L1 in
-  scaled units is proportional to metres. Metrics are always in metres.
+- **Scope: in-play windows only.** The `dead_ball` filter removes windows with > 20% of
+  frames out of play. Metrica has no `in_play` information, so its windows cannot be
+  checked and may contain dead-ball play (threats, §13).
+- **Speed filter (pre-registered, revision 3):** a window is excluded from train, val and
+  test, for every family and the baselines, if any player moves faster than 15 m/s between
+  two consecutive 5 Hz samples (a step > 3 m in 0.2 s). These are tracking errors: no real
+  player reaches 15 m/s. Counted in B1 (`results/track_b/b1_window_counts*.csv`): IDSSE 0
+  and WCSF 0 windows; Metrica 218 of 7,469 train and 31 of 1,066 test windows (2.9%; peaks
+  21–42 m/s). IDSSE peaks at 12.3 m/s, WCSF at 10.2 m/s. After the filter: 25,403 train
+  windows (IDSSE 15,509, Metrica 7,251, WCSF 2,643) and 3,648 test windows (2,232, 1,035,
+  381). Implemented in `src/trackB/data.py` (`track_b_windows`).
+- Coordinates: metres in the data. Continuous absolute inputs and targets are scaled
+  isotropically by 1/52.5 on both axes (pitch half-length; all 11 matches are 105 × 68 m).
+  The continuous displacement channel (A-disp inputs and targets) is scaled by 1/2.55 m,
+  the half-range of the displacement tokens, so it is O(1). In both cases L1 in scaled
+  units is proportional to metres. Metrics are always in metres.
 - Augmentation: `normalize.random_mirror` (y → −y, p = 0.5, players and ball together) on
   **train only**, before tokenization. Slots are kept, so mirroring swaps the left/right
   meaning of a slot (see threats).
@@ -44,8 +60,9 @@ the remaining 9 matches. Built with `splits.leave_one_match_out(val_game=...)`.
 | 10 | WCSF | IDSSE J03WMX (no second WCSF match) |
 
 The val match is never trained on in its fold. **It is not used for checkpoint selection**
-(§7): it is used for learning curves (logged, not used for any decision) and, in fold 0
-only, for the LR grid (§7).
+(§7): it is used for learning curves (logged, not used for any decision) and, in fold 1
+only, for the LR grid (§7). Fold 0's val match J03WN1 has only 20 windows (red card), so
+it is used for learning curves only.
 
 Headline set: folds 0–6 (IDSSE test match: confirmed y sign, jersey-based order). Per
 provider: IDSSE 7 folds, Metrica 3, WCSF 1 (n = 1: seed spread only, no CI). Metrica folds
@@ -200,12 +217,12 @@ formulas (exact counts come from the B2 code):
   and is evaluated at its **final** step. S = 20k unless the B2 timing leads to a change,
   which needs approval and then applies to every family alike.
 - **LR grid, identical for every family:** lr ∈ {1e-4, 3e-4, 1e-3}, **3 trials per family**
-  (one per LR, seed 0), all on fold 0 (train 9 → val J03WN1, test J03WMX untouched). Each
-  family takes the LR with the lowest final-step val ADE@5s at r0, then that LR is frozen
-  for all its folds and seeds. The fold-0 seed-0 main run reuses the grid run when its
-  config hash is identical. If a P2/P3 family is run later, it gets the same grid and
-  trial count. Fold 1 (test J03WN1, which was the grid's val match) is flagged as
-  tuning-adjacent.
+  (one per LR, seed 0), all on **fold 1** (train 9 → val J03WOH, 339 windows; the test
+  match J03WN1 is not looked at). Each family takes the LR with the lowest final-step val
+  ADE@5s at r0, then that LR is frozen for all its folds and seeds. The fold-1 seed-0 main
+  run reuses the grid run when its config hash is identical. If a P2/P3 family is run
+  later, it gets the same grid and the same trial count. **Fold 2 (test J03WOH, the grid's
+  val match) is pre-registered as tuning-adjacent** (§9).
 - Seeds {0, 1, 2}, fixed for python, numpy and torch. Device: MPS with
   `PYTORCH_ENABLE_MPS_FALLBACK=1` (CPU fallback for unsupported ops); CPU if
   `torch.backends.mps.is_available()` is False. MPS kernels are not bitwise
@@ -226,8 +243,8 @@ has weight 1). Per provider = the mean over that provider's folds. Compare ADE o
 - Report the mean ± std over folds, a 95% t-CI (df = n − 1) and an exact two-sided
   Wilcoxon signed-rank p. The seed std within folds is reported separately.
 - **Overlapping train windows:** at a 1 s stride, consecutive train windows share 6 of
-  their 7 s, so the 17,550 `all11` train windows cover about 17,550 / 7 ≈ 2,500 independent
-  7 s segments. No inference is computed over train windows. Test windows do not overlap,
+  their 7 s, so a fold's 19,633–22,914 train windows (after the speed filter) cover only
+  about 2,800–3,300 independent 7 s segments (count / 7). No inference is computed over train windows. Test windows do not overlap,
   but they are correlated within a match (and players are correlated within a window), so
   uncertainty is computed over matches (n = 11, or 7 for the headline), never over windows
   or players. Window counts are reported for context only.
@@ -237,6 +254,12 @@ has weight 1). Per provider = the mean over that provider's folds. Compare ADE o
 Endpoint: ADE@5s at r0, argmax decode, 11 folds. Two comparisons, Holm-corrected,
 α = 0.05: **G1 vs A-abs** and **D vs A-disp**. **Headline:** the same two comparisons on the
 7 IDSSE-test folds, with the same tests, labelled headline.
+
+- **With and without fold 2 (pre-registered):** H1 and the headline are reported on all
+  folds (11 / 7; this is the decision basis for §12) and again without the tuning-adjacent
+  fold 2 (10 / 6 folds). If the two disagree on the §12 outcome, the results doc says so.
+- **Exploratory:** H1 without fold 1 (J03WN1: 20 test windows, 2.3 min, red card), whose
+  fold value is the noisiest while weighing the same as the others.
 
 ### Pre-registered secondary hypotheses (separate Holm family, α = 0.05, two-sided)
 
@@ -275,7 +298,7 @@ baselines on the WCSF windows at phase 0 and at `"auto"`, with no retraining. (b
 
 | Priority | Runs | Decision |
 |---|---|---|
-| LR grid: 4 P1 families × 3 LRs | 12 (4 reused as fold-0 seed-0 runs) | with P1 |
+| LR grid (fold 1): 4 P1 families × 3 LRs | 12 (4 reused as fold-1 seed-0 runs) | with P1 |
 | **P1:** A-abs, A-disp, G1, D × 11 folds × 3 seeds | 132 | planned first |
 | P2: G0.5, G2, G4 × 11 × 3, plus their LR grid 9 | 99 + 9 | after B2 timing |
 | P3: no-mask ablation (A-abs, G1) × 11 × 3 = 66; WCSF retrain 6 | 72 | after B2 timing |
@@ -301,7 +324,9 @@ Practical margin M = 0.10 m on ADE@5s. For each H1 comparison:
 ## 13. Threats to validity
 
 - **Provider differences:** native 25 Hz vs 10 Hz, different tracking systems. Metrica's
-  `in_play` is unknown, so dead-ball windows stay in its data (easier for stand-still).
+  `in_play` is unknown, so dead-ball windows stay in its data (easier for stand-still),
+  although the scope is in-play windows. Metrica also has tracking glitches: 2.9% of its
+  windows are removed by the speed filter, and glitches below 15 m/s remain.
 - **Guessed player order** in Metrica G1/G2, WCSF and the Metrica G3 outfield: slot
   embeddings are noisy, and a slot is not a stable identity across windows.
 - **WCSF y sign unconfirmed:** mirror augmentation makes the models roughly symmetric in
@@ -310,7 +335,8 @@ Practical margin M = 0.10 m on ADE@5s. For each H1 comparison:
   power is low; effect sizes are the main output.
 - IDSSE |x| capped at 55.5 m in 6 of 7 matches; the J03WN1 red card leaves few windows.
 - Fold 10 validates on an IDSSE match (only for learning curves); Metrica folds train on a
-  single other Metrica match; fold 1 is tuning-adjacent (LR grid val match).
+  single other Metrica match; fold 2 is tuning-adjacent (its test match was the LR grid's
+  val match); fold 1 has only 20 test windows.
 - Fixed steps without checkpoint selection can leave some runs under- or over-trained; the
   same S for every family keeps the comparison fair, and learning curves are reported.
 - MPS non-determinism; mirroring swaps left/right slot semantics.

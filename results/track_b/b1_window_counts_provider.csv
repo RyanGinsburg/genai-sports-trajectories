@@ -1,5 +1,5 @@
-provider,train_windows_1s,test_windows_7s
-IDSSE,15509,2232
-Metrica,7469,1066
-WCSF,2643,381
-total,25621,3679
+provider,train_usable_common,train_fast,train_windows_1s,test_usable_common,test_fast,test_windows_7s
+IDSSE,15509,0,15509,2232,0,2232
+Metrica,7469,218,7251,1066,31,1035
+WCSF,2643,0,2643,381,0,381
+total,25621,218,25403,3679,31,3648

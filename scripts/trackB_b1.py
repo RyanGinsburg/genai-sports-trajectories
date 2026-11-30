@@ -24,7 +24,7 @@ from src.common import metrics  # noqa: E402
 from src.common.load import REPO_ROOT, list_game_ids  # noqa: E402
 from src.trackB import baselines as tb  # noqa: E402
 from src.trackB import masking, tokenize  # noqa: E402
-from src.trackB.data import load_windows  # noqa: E402
+from src.trackB.data import MAX_SPEED_MS, track_b_windows  # noqa: E402
 from src.trackB.folds import PROVIDER_LABEL, lomo_folds, provider  # noqa: E402
 
 RATE = 5.0
@@ -81,20 +81,23 @@ def main() -> None:
     W = {}
     rows = []
     for g in ids:
-        tr, te = load_windows(g, "train", rebuild=a.rebuild), load_windows(g, "test", rebuild=a.rebuild)
+        tr, te = track_b_windows(g, "train", rebuild=a.rebuild), track_b_windows(g, "test", rebuild=a.rebuild)
         W[g] = {"train": tr, "test": te}
         rows.append({"game_id": g, "provider": PROVIDER_LABEL[provider(g)],
-                     "train_windows_1s": int(tr["usable"]), "train_candidates": int(tr["windows_total"]),
-                     "test_windows_7s": int(te["usable"]), "test_candidates": int(te["windows_total"]),
-                     "test_minutes": round(int(te["usable"]) * 7 / 60, 1),
+                     "train_candidates": int(tr["windows_total"]), "train_usable_common": int(tr["usable"]),
+                     "train_fast": int(tr["n_fast"]), "train_windows_1s": len(tr["xy"]),
+                     "test_candidates": int(te["windows_total"]), "test_usable_common": int(te["usable"]),
+                     "test_fast": int(te["n_fast"]), "test_windows_7s": len(te["xy"]),
+                     "test_minutes": round(len(te["xy"]) * 7 / 60, 1),
                      "order_method": str(te["order_method"]),
                      "order_guessed_share": round(float(te["order_guessed"].mean()), 3),
                      "y_sign_confirmed": bool(te["y_sign_confirmed"])})
         log.info("windows %s: train %d / %d, test %d / %d", g, rows[-1]["train_windows_1s"],
                  rows[-1]["train_candidates"], rows[-1]["test_windows_7s"], rows[-1]["test_candidates"])
     counts = pd.DataFrame(rows)
-    prov = counts.groupby("provider", sort=False)[["train_windows_1s", "test_windows_7s"]].sum().reset_index()
-    prov.loc[len(prov)] = ["total", counts.train_windows_1s.sum(), counts.test_windows_7s.sum()]
+    pcols = ["train_usable_common", "train_fast", "train_windows_1s", "test_usable_common", "test_fast", "test_windows_7s"]
+    prov = counts.groupby("provider", sort=False)[pcols].sum().reset_index()
+    prov.loc[len(prov)] = ["total"] + [int(counts[c].sum()) for c in pcols]
     counts.to_csv(RESULTS / "b1_window_counts.csv", index=False)
     prov.to_csv(RESULTS / "b1_window_counts_provider.csv", index=False)
 
@@ -104,11 +107,10 @@ def main() -> None:
     c = counts.set_index("game_id")
     for vn in ("all11", "idsse_only"):
         v = view(vn)
-        got = {"train": int(c.loc[v["train"], "train_windows_1s"].sum()),
-               "val": int(c.loc[v["val"], "test_windows_7s"].sum()),
-               "test": int(c.loc[v["test"], "test_windows_7s"].sum())}
-        for sp, n in got.items():
-            checks.append({"view": vn, "split": sp, "got": n, "step0": KNOWN[(vn, sp)], "ok": n == KNOWN[(vn, sp)]})
+        for sp, col in (("train", "train"), ("val", "test"), ("test", "test")):
+            n = int(c.loc[v[sp], f"{col}_usable_common"].sum())
+            checks.append({"view": vn, "split": sp, "common_filters": n, "step0": KNOWN[(vn, sp)],
+                           "ok": n == KNOWN[(vn, sp)], "after_speed_filter": int(c.loc[v[sp], f"{col}_windows_1s" if col == "train" else f"{col}_windows_7s"].sum())})
     checks = pd.DataFrame(checks)
     log.info("step-0 count check:\n%s", checks.to_string(index=False))
 
@@ -190,13 +192,13 @@ def main() -> None:
     # 5. WCSF phase 0 vs auto (baselines, test windows) ------------------------------------
     wp = []
     for ph in ("auto", 0):
-        d = load_windows(WCSF, "test", phase=ph, rebuild=a.rebuild)
+        d = track_b_windows(WCSF, "test", phase=ph, rebuild=a.rebuild)
         xy = d["xy"].astype(np.float64)
         q = d["quality"][:, :, :]
         for name, p in (("const_velocity", cb.constant_velocity(xy[:, :T_IN], H, RATE)),
                         ("stand_still", cb.stand_still(xy[:, :T_IN], H))):
             for row in ade_fde_rows(p, xy[:, T_IN:], baseline=name, phase=str(ph)):
-                row.update(windows=int(d["usable"]), measured_share=round(float((q == 0).mean()), 4))
+                row.update(windows=len(d["xy"]), measured_share=round(float((q == 0).mean()), 4))
                 wp.append(row)
     wcsf_phase = pd.DataFrame(wp)
     wcsf_phase.to_csv(RESULTS / "b1_wcsf_phase_baselines.csv", index=False)
@@ -237,7 +239,8 @@ def main() -> None:
     # print ------------------------------------------------------------------------------------
     pd.set_option("display.width", 220)
     pd.set_option("display.max_columns", 30)
-    print("\n== window counts per match ==\n" + counts.to_string(index=False))
+    print(f"\n== window counts per match (speed filter: any player > {MAX_SPEED_MS:g} m/s between 5 Hz samples) ==\n"
+          + counts.to_string(index=False))
     print("\n== per provider ==\n" + prov.to_string(index=False))
     print("\n== step-0 split counts ==\n" + checks.to_string(index=False))
     print("\n== folds ==\n" + fold_tab.to_string(index=False))

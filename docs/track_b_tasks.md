@@ -20,12 +20,16 @@
 - [x] Re-check every number against script output (results/track_b/b1_*.csv, runs/logs/b1_stdout.txt)
 - [x] Flagged: src/common bug (measured_share_by_phase on all-null quality_flag), worked around in src/trackB/data.py
 - [x] Flagged: J03WN1 has 20 test / 137 train windows; it is fold 0's val match (LR grid)
-- [x] User approval (2026-11-29); B1 code and tables committed
+- [x] User approval (2026-11-29); B1 code and tables committed (1710e93)
+- [x] LR grid moved to fold 1 (val J03WOH); fold 2 pre-registered tuning-adjacent; H1 with/without fold 2; exploratory without fold 1
+- [x] src/common fix on common/fix-null-quality-flag (worktree ../wt-common-fix, 0188efc, not merged); workaround kept in data.py
+- [x] Speed filter > 15 m/s counted (IDSSE 0, WCSF 0, Metrica 218 train / 31 test) and pre-registered; scope = in-play windows (design rev 3)
+- [x] B1 tables regenerated with the speed filter; re-checked against runs/logs/b1_stdout.txt
 
 ## Gate B2: models and timing
 - [ ] Worktree .venv with pinned torch; MPS check
 - [ ] src/trackB models; tests: shapes, parity ≤ 5%, tiny overfit per branch
-- [ ] Timing on MPS; hours for P1 (140 trainings); decide P2 / P3 with the user
+- [ ] Timing on MPS; hours for P1 (12 LR-grid + 128 main = 140 trainings); decide P2 / P3 with the user
 - [ ] Re-check every number against script output
 - [ ] STOP
 
