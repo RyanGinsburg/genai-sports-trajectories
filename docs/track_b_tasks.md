@@ -12,13 +12,15 @@
 - [x] Commit design + task list (docs only, no push)
 
 ## Gate B1: data and baselines
-- [ ] src/trackB: folds (same-provider val), window cache in runs/ (gitignored), tokenizers, masking, masked baselines; tests
-- [ ] Window counts per match and provider (train stride 1 s, val/test 7 s); check sums against 17,550 / 339 / 815 and 10,249 / 339 / 413
-- [ ] Grid / displacement clip rates; oracle quantization floors (G0.5, G1, G2, G4, D) per match
-- [ ] Baseline ADE/FDE per fold and provider at 5 Hz (r0 + masked conditions)
-- [ ] Consistency with the Step 0 numbers on J03WMX
-- [ ] Re-check every number against script output
-- [ ] STOP
+- [x] src/trackB: folds (same-provider val), window cache in runs/ (gitignored), tokenizers, masking, masked baselines; tests/test_trackB_b1.py (7 pass)
+- [x] Window counts per match and provider (train stride 1 s, val/test 7 s); sums equal 17,550 / 339 / 815 and 10,249 / 339 / 413
+- [x] Grid / displacement clip rates; oracle quantization floors (G0.5, G1, G2, G4, D) per match
+- [x] Baseline ADE/FDE per fold and provider at 5 Hz (r0 + masked conditions); masked = common at r0 (diff 0)
+- [x] Consistency with the Step 0 numbers on J03WMX (Step 0 setup reproduced exactly)
+- [x] Re-check every number against script output (results/track_b/b1_*.csv, runs/logs/b1_stdout.txt)
+- [x] Flagged: src/common bug (measured_share_by_phase on all-null quality_flag), worked around in src/trackB/data.py
+- [x] Flagged: J03WN1 has 20 test / 137 train windows; it is fold 0's val match (LR grid)
+- [x] User approval (2026-11-29); B1 code and tables committed
 
 ## Gate B2: models and timing
 - [ ] Worktree .venv with pinned torch; MPS check

@@ -1,0 +1,12 @@
+windows,tokenizer,what,n,clipped,rate
+test,G0.5,positions outside grid,2832830,0,0.0
+test,G1,positions outside grid,2832830,0,0.0
+test,G2,positions outside grid,2832830,0,0.0
+test,G4,positions outside grid,2832830,0,0.0
+test,D,"raw per-frame steps, either axis > 2.55 m",2751892,56,2.0349635814196195e-05
+train,G0.5,positions outside grid,19728170,2,1.0137787742096708e-07
+train,G1,positions outside grid,19728170,2,1.0137787742096708e-07
+train,G2,positions outside grid,19728170,2,1.0137787742096708e-07
+train,G4,positions outside grid,19728170,2,1.0137787742096708e-07
+train,D,"raw per-frame steps, either axis > 2.55 m",19164508,386,2.0141398881724487e-05
+test,D,"error-feedback target steps (frames 10..34), clipped",2023450,50,2.471027206009538e-05

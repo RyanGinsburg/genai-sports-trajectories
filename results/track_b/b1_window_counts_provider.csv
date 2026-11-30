@@ -1,0 +1,5 @@
+provider,train_windows_1s,test_windows_7s
+IDSSE,15509,2232
+Metrica,7469,1066
+WCSF,2643,381
+total,25621,3679

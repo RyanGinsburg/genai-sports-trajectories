@@ -27,3 +27,6 @@ data/*
 *.npy
 *.npz
 !data/standardized/**/*.parquet
+
+# Track B runs, caches, checkpoints and logs (never committed)
+runs/

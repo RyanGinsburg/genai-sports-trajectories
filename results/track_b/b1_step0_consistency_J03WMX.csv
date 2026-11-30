@@ -1,0 +1,23 @@
+setup,windows,pairs,baseline,horizon_s,ade,fde
+a: Step 0 setup (common_smoke),2908,63922,const_velocity,1,0.44015163382579214,0.8164823257653512
+a: Step 0 setup (common_smoke),2908,63922,const_velocity,2,1.0075876516389293,2.1323846213145377
+a: Step 0 setup (common_smoke),2908,63922,const_velocity,5,3.3335721035457992,7.508914077760011
+a: Step 0 setup (common_smoke),2908,63922,stand_still,1,1.081397489425373,1.7899136009710621
+a: Step 0 setup (common_smoke),2908,63922,stand_still,2,1.9419109691762362,3.458003656081022
+a: Step 0 setup (common_smoke),2908,63922,stand_still,5,4.243418423423755,7.61836236803736
+"b: pred_7s_5hz, boundary only",833,18316,const_velocity,1,0.4295896570217653,0.7972503695455652
+"b: pred_7s_5hz, boundary only",833,18316,const_velocity,2,0.9841633072799232,2.08337823189406
+"b: pred_7s_5hz, boundary only",833,18316,const_velocity,3,1.6614107353379344,3.6682468304099123
+"b: pred_7s_5hz, boundary only",833,18316,const_velocity,5,3.2529817547556066,7.335660119998382
+"b: pred_7s_5hz, boundary only",833,18316,stand_still,1,1.0949975572872555,1.8119783841778503
+"b: pred_7s_5hz, boundary only",833,18316,stand_still,2,1.9647768637187422,3.497802981559164
+"b: pred_7s_5hz, boundary only",833,18316,stand_still,3,2.7879897036502124,5.037739126992402
+"b: pred_7s_5hz, boundary only",833,18316,stand_still,5,4.275664998131776,7.614277233760625
+"c: pred_7s_5hz, default filters (fold 0)",413,9086,const_velocity,1,0.5733237034287055,1.068594465569568
+"c: pred_7s_5hz, default filters (fold 0)",413,9086,const_velocity,2,1.3202519276958253,2.7990829543623885
+"c: pred_7s_5hz, default filters (fold 0)",413,9086,const_velocity,3,2.2307781390646784,4.928196568235847
+"c: pred_7s_5hz, default filters (fold 0)",413,9086,const_velocity,5,4.368784273740225,9.857734017013504
+"c: pred_7s_5hz, default filters (fold 0)",413,9086,stand_still,1,1.4509855998325158,2.405839052662227
+"c: pred_7s_5hz, default filters (fold 0)",413,9086,stand_still,2,2.613442015639562,4.6652810567848215
+"c: pred_7s_5hz, default filters (fold 0)",413,9086,stand_still,3,3.7134468403303873,6.712459052426323
+"c: pred_7s_5hz, default filters (fold 0)",413,9086,stand_still,5,5.6726442001298105,10.016941909107704

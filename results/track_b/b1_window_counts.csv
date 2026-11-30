@@ -1,0 +1,12 @@
+game_id,provider,train_windows_1s,train_candidates,test_windows_7s,test_candidates,test_minutes,order_method,order_guessed_share,y_sign_confirmed
+idsse_DFL-MAT-J03WMX,IDSSE,2908,5832,413,834,48.2,gk_label+jersey,0.0,True
+idsse_DFL-MAT-J03WN1,IDSSE,137,5656,20,808,2.3,gk_label+jersey,0.0,True
+idsse_DFL-MAT-J03WOH,IDSSE,2352,5482,339,784,39.5,gk_label+jersey,0.0,True
+idsse_DFL-MAT-J03WOY,IDSSE,2512,5695,363,814,42.4,gk_label+jersey,0.0,True
+idsse_DFL-MAT-J03WPY,IDSSE,2617,5842,375,835,43.8,gk_label+jersey,0.0,True
+idsse_DFL-MAT-J03WQQ,IDSSE,2121,5687,305,813,35.6,gk_label+jersey,0.0,True
+idsse_DFL-MAT-J03WR9,IDSSE,2862,5866,417,838,48.6,gk_label+jersey,0.0,True
+metrica_sample_game_1,Metrica,2394,5794,343,828,40.0,mean_position,1.0,True
+metrica_sample_game_2,Metrica,2264,5640,321,806,37.5,mean_position,1.0,True
+metrica_sample_game_3,Metrica,2811,5744,402,821,46.9,gk_label+mean_position,1.0,True
+wcsf_groningen_match1,WCSF,2643,5731,381,819,44.5,mean_position,1.0,False
