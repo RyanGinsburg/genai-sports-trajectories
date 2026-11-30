@@ -27,3 +27,9 @@ data/*
 *.npy
 *.npz
 !data/standardized/**/*.parquet
+
+# Track A: secrets and generated outputs (never committed)
+.env
+.env.*
+reports/
+data/processed/

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clip Viewer</title>
+<!-- Track A clip viewer. Self-contained: no CDN, no network. Open this file in a browser and
+     load one or more clip JSON files (docs/CLIP_TEXT_FORMAT.md, "Viewer JSON") with the file
+     picker or by dropping them on the page. Served over http, ?clip=<url> also works. -->
+<style>
+  :root {
+    --bg: #f6f6f4; --panel: #ffffff; --ink: #1f1f1e; --muted: #6b6b68; --line: #d9d9d4;
+    --grass: #eef3ec; --pitch-line: #b9c4b5; --accent: #2a78d6; --warn: #b4441a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center;
+           border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 600; }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  canvas { width: 100%; height: auto; display: block; background: var(--grass); border-radius: 6px; touch-action: none; }
+  button, select, input[type=file]::file-selector-button {
+    font: inherit; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel);
+    color: var(--ink); cursor: pointer; }
+  button:hover, select:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); min-width: 78px; }
+  input[type=range] { flex: 1 1 260px; accent-color: var(--accent); }
+  .clock { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; min-width: 140px; }
+  .muted { color: var(--muted); }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); }
+  .badge.generated { border-color: var(--warn); color: var(--warn); }
+  .team { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  #caption { font-size: 15px; margin: 0; white-space: pre-wrap; }
+  #drop { position: fixed; inset: 0; background: rgba(42,120,214,.12); border: 3px dashed var(--accent);
+          display: none; align-items: center; justify-content: center; font-size: 20px; z-index: 9; }
+  #empty { text-align: center; padding: 40px 10px; }
+  label { display: inline-flex; gap: 6px; align-items: center; }
+  code { font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Clip viewer</h1>
+  <input type="file" id="file" accept=".json,application/json" multiple>
+  <select id="clipSel" title="Loaded clips" style="max-width:420px"></select>
+  <span id="meta" class="muted"></span>
+</header>
+<main>
+  <div class="card" id="empty">
+    <p><strong>No clip loaded.</strong></p>
+    <p class="muted">Choose one or more clip JSON files above or drop them here.<br>
+      Export them with <code>scripts/export_viewer_json.py</code>.</p>
+  </div>
+  <div id="app" hidden>
+    <div class="card row" style="justify-content:space-between">
+      <div class="row">
+        <span class="team"><span class="dot" id="homeDot"></span><span id="homeName"></span></span>
+        <span class="muted">vs</span>
+        <span class="team"><span class="dot" id="awayDot"></span><span id="awayName"></span></span>
+      </div>
+      <div class="row"><span id="dirNote" class="muted"></span><span id="source" class="badge"></span></div>
+    </div>
+    <canvas id="pitch" width="1100" height="720" aria-label="Top-down pitch"></canvas>
+    <div class="card row" style="margin-top:12px">
+      <button id="play" class="primary">Play</button>
+      <button id="prev" title="Previous frame (←)">◀</button>
+      <button id="next" title="Next frame (→)">▶</button>
+      <input type="range" id="scrub" min="0" max="0" step="0.001" value="0" aria-label="Scrub">
+      <span class="clock" id="clock">P1 00:00.0</span>
+      <label>Speed <select id="speed">
+        <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option>
+        <option value="2">2×</option><option value="4">4×</option></select></label>
+      <label><input type="checkbox" id="smooth" checked> Interpolate</label>
+      <label><input type="checkbox" id="trails"> Trails (2 s)</label>
+      <span id="frameInfo" class="muted"></span>
+    </div>
+    <div class="card"><p id="caption" class="muted">No caption.</p></div>
+    <div class="card muted" id="validity" hidden></div>
+  </div>
+</main>
+<div id="drop">Drop clip JSON files</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const cv = $("pitch"), ctx = cv.getContext("2d");
+const S = { clips: [], cur: null, pos: 0, playing: false, last: 0 };
+
+function fmtClock(t, period) {
+  const m = Math.floor(t / 60), s = t - 60 * m;
+  return `P${period} ${String(m).padStart(2, "0")}:${s.toFixed(1).padStart(4, "0")}`;
+}
+
+function validate(doc) {
+  if (!doc || !Array.isArray(doc.frames) || !Array.isArray(doc.slots) || !doc.pitch) throw new Error("not a clip JSON (needs frames, slots, pitch)");
+  return doc;
+}
+
+function addClips(docs) {
+  for (const d of docs) S.clips.push(validate(d));
+  const sel = $("clipSel");
+  sel.innerHTML = "";
+  S.clips.forEach((c, i) => {
+    const o = document.createElement("option");
+    o.value = i; o.textContent = `${c.source === "generated" ? "[gen] " : ""}${c.clip_id || "clip " + i}`;
+    sel.appendChild(o);
+  });
+  sel.value = S.clips.length - docs.length;
+  select(+sel.value);
+}
+
+function select(i) {
+  const c = S.clips[i]; if (!c) return;
+  S.cur = c; S.pos = 0; setPlaying(false);
+  $("empty").hidden = true; $("app").hidden = false;
+  $("homeName").textContent = (c.teams?.home?.name || "Home") + " (home)";
+  $("awayName").textContent = (c.teams?.away?.name || "Away") + " (away)";
+  $("homeDot").style.background = c.teams?.home?.color || "#2a78d6";
+  $("awayDot").style.background = c.teams?.away?.color || "#eb6834";
+  $("dirNote").textContent = c.direction ? `${c.direction}: home → right` : "";
+  const src = $("source"); src.textContent = c.source || "real"; src.className = "badge " + (c.source || "");
+  $("meta").textContent = `${c.game_id || ""} · ${c.frames.length} frames @ ${c.rate_hz} Hz`;
+  const cap = $("caption"); cap.textContent = c.caption || "No caption."; cap.className = c.caption ? "" : "muted";
+  const v = $("validity");
+  if (c.validity) { v.hidden = false; v.textContent = "Validity: " + JSON.stringify(c.validity); } else v.hidden = true;
+  $("scrub").max = c.frames.length - 1;
+  draw();
+}
+
+function point(fr, k) { return k === "b" ? fr.b : fr.p[k]; }
+
+function interp(c, pos, k) {
+  const i = Math.floor(pos), f = pos - i;
+  const a = point(c.frames[i], k);
+  if (!$("smooth").checked || f === 0 || i + 1 >= c.frames.length) return a;
+  const b = point(c.frames[i + 1], k);
+  if (!a || !b) return a;
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
+
+function geom(c) {
+  const L = c.pitch.length, W = c.pitch.width, pad = 5;
+  const sc = Math.min(cv.width / (L + 2 * pad), cv.height / (W + 2 * pad));
+  const ox = cv.width / 2, oy = cv.height / 2;
+  return { L, W, sc, X: (x) => ox + x * sc, Y: (y) => oy - y * sc };   // +y up (left of +x)
+}
+
+function drawPitch(g) {
+  const { L, W, sc, X, Y } = g, hl = L / 2, hw = W / 2;
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--grass");
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.strokeStyle = "#b9c4b5"; ctx.lineWidth = 2;
+  const rect = (x0, y0, x1, y1) => ctx.strokeRect(X(x0), Y(y1), (x1 - x0) * sc, (y1 - y0) * sc);
+  rect(-hl, -hw, hl, hw);
+  ctx.beginPath(); ctx.moveTo(X(0), Y(-hw)); ctx.lineTo(X(0), Y(hw)); ctx.stroke();
+  ctx.beginPath(); ctx.arc(X(0), Y(0), 9.15 * sc, 0, 2 * Math.PI); ctx.stroke();
+  ctx.beginPath(); ctx.arc(X(0), Y(0), 3, 0, 2 * Math.PI); ctx.fillStyle = "#b9c4b5"; ctx.fill();
+  for (const s of [-1, 1]) {
+    const gl = s * hl;
+    rect(Math.min(gl, gl - s * 16.5), -20.16, Math.max(gl, gl - s * 16.5), 20.16);
+    rect(Math.min(gl, gl - s * 5.5), -9.16, Math.max(gl, gl - s * 5.5), 9.16);
+    rect(Math.min(gl, gl + s * 2), -3.66, Math.max(gl, gl + s * 2), 3.66);
+    ctx.beginPath(); ctx.arc(X(gl - s * 11), Y(0), 3, 0, 2 * Math.PI); ctx.fill();
+    const a0 = s > 0 ? Math.PI - 0.9273 : -0.9273, a1 = s > 0 ? Math.PI + 0.9273 : 0.9273;
+    ctx.beginPath(); ctx.arc(X(gl - s * 11), Y(0), 9.15 * sc, a0, a1); ctx.stroke();
+  }
+  // attack-direction arrow for home
+  ctx.fillStyle = "#6b6b68"; ctx.font = `${Math.round(sc * 1.6)}px sans-serif`; ctx.textAlign = "center";
+  ctx.fillText("home attacks →", X(0), Y(-hw) + sc * 3.6);
+}
+
+function drawTrails(g, c) {
+  const n = Math.round(2 * c.rate_hz), i = Math.floor(S.pos);
+  const lo = Math.max(0, i - n);
+  const slots = c.slots.map((s) => s.slot).concat(["b"]);
+  for (const k of slots) {
+    const home = k !== "b" && c.slots[k].team === "home";
+    ctx.strokeStyle = k === "b" ? "rgba(30,30,30,.45)" : (home ? c.teams.home.color : c.teams.away.color) + "77";
+    ctx.lineWidth = 2; ctx.beginPath(); let started = false;
+    for (let j = lo; j <= i; j++) {
+      const p = point(c.frames[j], k);
+      if (!p) { started = false; continue; }
+      if (!started) { ctx.moveTo(g.X(p[0]), g.Y(p[1])); started = true; } else ctx.lineTo(g.X(p[0]), g.Y(p[1]));
+    }
+    ctx.stroke();
+  }
+}
+
+function draw() {
+  const c = S.cur; if (!c) return;
+  const g = geom(c);
+  drawPitch(g);
+  if ($("trails").checked) drawTrails(g, c);
+  const r = Math.max(7, g.sc * 1.25);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `600 ${Math.round(r * 1.05)}px sans-serif`;
+  c.slots.forEach((s, k) => {
+    const p = interp(c, S.pos, k); if (!p) return;
+    const col = s.team === "home" ? c.teams.home.color : c.teams.away.color;
+    ctx.beginPath(); ctx.arc(g.X(p[0]), g.Y(p[1]), r, 0, 2 * Math.PI);
+    ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+    if (s.slot === 0 || s.slot === 11) { ctx.lineWidth = 2.5; ctx.strokeStyle = "#1f1f1e"; ctx.stroke(); }  // GK slots
+    ctx.fillStyle = "#ffffff"; ctx.fillText(s.jersey == null ? s.label : String(s.jersey), g.X(p[0]), g.Y(p[1]) + 0.5);
+  });
+  const b = interp(c, S.pos, "b");
+  if (b) {
+    ctx.beginPath(); ctx.arc(g.X(b[0]), g.Y(b[1]), Math.max(4, r * 0.5), 0, 2 * Math.PI);
+    ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#1f1f1e"; ctx.stroke();
+  }
+  const i = Math.floor(S.pos), fr = c.frames[i];
+  const t = fr.t != null ? fr.t + (S.pos - i) / c.rate_hz : c.t_start + S.pos / c.rate_hz;
+  $("clock").textContent = fmtClock(t, c.period);
+  $("frameInfo").textContent = `frame ${i + 1} / ${c.frames.length}`;
+  $("scrub").value = S.pos;
+}
+
+function setPlaying(on) {
+  S.playing = on; $("play").textContent = on ? "Pause" : "Play";
+  if (on) { if (S.pos >= S.cur.frames.length - 1) S.pos = 0; S.last = performance.now(); requestAnimationFrame(tick); }
+}
+
+function tick(now) {
+  if (!S.playing || !S.cur) return;
+  const dt = (now - S.last) / 1000; S.last = now;
+  S.pos += dt * S.cur.rate_hz * +$("speed").value;
+  const end = S.cur.frames.length - 1;
+  if (S.pos >= end) { S.pos = end; draw(); setPlaying(false); return; }
+  draw(); requestAnimationFrame(tick);
+}
+
+function step(d) { if (!S.cur) return; setPlaying(false); S.pos = Math.min(S.cur.frames.length - 1, Math.max(0, Math.round(S.pos) + d)); draw(); }
+
+async function readFiles(files) {
+  const docs = [];
+  for (const f of files) {
+    try { docs.push(JSON.parse(await f.text())); } catch (e) { alert(`${f.name}: ${e.message}`); }
+  }
+  try { if (docs.length) addClips(docs); } catch (e) { alert(e.message); }
+}
+
+$("file").addEventListener("change", (e) => readFiles([...e.target.files]));
+$("clipSel").addEventListener("change", (e) => select(+e.target.value));
+$("play").addEventListener("click", () => S.cur && setPlaying(!S.playing));
+$("prev").addEventListener("click", () => step(-1));
+$("next").addEventListener("click", () => step(1));
+$("scrub").addEventListener("input", (e) => { setPlaying(false); S.pos = +e.target.value; draw(); });
+for (const id of ["smooth", "trails"]) $(id).addEventListener("change", draw);
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" && e.target.type !== "range" && e.target.type !== "checkbox") return;
+  if (e.key === " ") { e.preventDefault(); S.cur && setPlaying(!S.playing); }
+  else if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1);
+});
+let dragN = 0;
+document.addEventListener("dragenter", (e) => { e.preventDefault(); dragN++; $("drop").style.display = "flex"; });
+document.addEventListener("dragleave", () => { if (--dragN <= 0) { dragN = 0; $("drop").style.display = "none"; } });
+document.addEventListener("dragover", (e) => e.preventDefault());
+document.addEventListener("drop", (e) => { e.preventDefault(); dragN = 0; $("drop").style.display = "none"; readFiles([...e.dataTransfer.files]); });
+const q = new URLSearchParams(location.search).getAll("clip");
+if (q.length && location.protocol.startsWith("http")) {
+  Promise.all(q.map((u) => fetch(u).then((r) => r.json()))).then(addClips).catch((e) => alert(e.message));
+}
+</script>
+</body>
+</html>
