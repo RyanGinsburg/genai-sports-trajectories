@@ -13,6 +13,7 @@ API facts used (docs.river.ai, read 2026-11-29; see docs/TRACK_A.md "River API")
   pending = session.submit_sampling_batch(prompts=[...], base_model=, checkpoint=, num_samples=,
             max_tokens=, temperature=, stop=, seed=)  (<= 128 samples per call);
             pending.as_completed() -> SamplingCompletion(prompt_index, sample_index, sample, error)
+            (an ASYNC generator in river-client 0.24.0: drain it with `drain_completions`)
   Sample: .text, .tokens, .stop_reason
 """
 
@@ -77,6 +78,25 @@ def import_river():
         raise SystemExit("river-client is not installed: .venv/bin/pip install river-client "
                          "(docs.river.ai/quickstart)") from e
     return river
+
+
+def drain_completions(pending) -> list:
+    """All completions of a PendingSamplingBatch, in completion order.
+
+    river-client 0.24.0 makes `as_completed()` an async generator that must run inside an
+    event loop (its collector calls asyncio.get_running_loop()); older docs show a plain
+    iterator. Both are accepted. Must not be called from inside a running event loop.
+    """
+    import asyncio  # noqa: PLC0415
+
+    it = pending.as_completed()
+    if not hasattr(it, "__aiter__"):
+        return list(it)
+
+    async def _collect():
+        return [c async for c in it]
+
+    return asyncio.run(_collect())
 
 
 def to_datum(rec: dict, fmt: str = "sft_guide", last_weight: float = 1.0) -> dict:

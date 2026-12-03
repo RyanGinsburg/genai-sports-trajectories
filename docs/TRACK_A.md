@@ -144,6 +144,14 @@ environment.
 (the project page should link back to river.ai / docs.river.ai). A wrong or look-alike name
 could install someone else's code into the venv that holds the API key.
 
+**SDK version actually used: `river-client` 0.24.0** (installed 2026-12-03; the docs reference was
+generated from 0.17.1). In 0.24.0 `PendingSamplingBatch.as_completed()` is an **async**
+generator, so the 0.17.1-style `for comp in pending.as_completed()` raises `TypeError:
+'async_generator' object is not iterable`. `river_io.drain_completions` handles both. A
+request River has accepted keeps running (and is billed) even if waiting for it fails locally, so
+`river_sample.py` logs the request ids of each call right after submitting. Training
+(`forward_backward`, `optim_step`, `forward`, `save_weights`) worked unchanged on 0.24.0.
+
 ```bash
 # once, in the worktree
 .venv/bin/pip install river-client           # docs reference generated from river-client 0.17.1

@@ -39,7 +39,7 @@ from src.trackA.clips import clips_from_match, load_normalized, split_games  # n
 from src.trackA.descriptors import MatchContext, describe_clip  # noqa: E402
 from src.trackA.examples import frames_text, render_caption_prompt, render_continue  # noqa: E402
 from src.trackA.fake_models import fake_text  # noqa: E402
-from src.trackA.river_io import MAX_SAMPLES_PER_BATCH, Budget, api_key, import_river, make_logger  # noqa: E402
+from src.trackA.river_io import MAX_SAMPLES_PER_BATCH, Budget, api_key, drain_completions, import_river, make_logger  # noqa: E402
 
 SAMPLES_ROOT = REPO_ROOT / "data" / "processed" / "river" / "samples"
 PAIRS = {   # pair -> (side A label rule, side B label rule)
@@ -232,7 +232,10 @@ def main(argv=None) -> int:
                     prompts=[r["prompt"] for r in ch], base_model=a.base_model, checkpoint=a.checkpoint,
                     num_samples=ch[0]["num_samples"], max_tokens=ch[0]["max_tokens"], temperature=a.temperature,
                     stop=[tok.eos_token()], seed=a.seed)
-                for comp in pending.as_completed():
+                # River keeps running accepted requests even if waiting here fails; log their ids
+                log.info("call %d/%d submitted: %d request ids %s", ci, len(cs),
+                         len(pending.request_ids), ",".join(pending.request_ids))
+                for comp in drain_completions(pending):
                     r = ch[comp.prompt_index]
                     s = comp.sample
                     n_out = len(s.tokens) if s is not None and s.tokens is not None else 0
