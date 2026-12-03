@@ -54,6 +54,10 @@ Gate 3: River scripts (dry run) and evaluation
 - [x] 14. Re-check every number; give the exact training command
 - **STOP: Gate 3**
 
+Caption review
+- [x] 15. `scripts/trackA/caption_review.py` → `reports/caption_review.html` (30 spot-check clips, seed 0, current wording); commit d4d96da
+- [x] 16. Review by the user, all 30 clips: 0 wrong, 1 unsure (results under "Captions"); no threshold or training-file change
+
 ## Decisions
 
 | Date | Decision |
@@ -62,6 +66,7 @@ Gate 3: River scripts (dry run) and evaluation
 | 2026-11-29 | Gate 1: drop the labeled format from training; delta parse clamps, resyncs, reports drift |
 | 2026-11-29 | Gate 3: SFT-guide datum fields (`input_ids`, `target_tokens`, `weights`); `--last-position-weight 1.0` (the guide's code) |
 | 2026-11-29 | Gate 2: clamp margin stays at 5 m; default mode mixed for delta@0.5 and nolabel@0.5; "back and forth" wording for end_to_end + frequent turnovers; steering compares generated clips with real-clip reference ranges under the same possession proxy |
+| 2026-12-03 | Caption review passed (0 wrong, 1 unsure of 51 label rows): thresholds and training files stay as they are |
 
 ## Captions (Gate 2)
 
@@ -78,7 +83,31 @@ Gate 3: River scripts (dry run) and evaluation
 - Captions say "the home team" / "the away team" and never left/right, so they survive mirroring.
   Text is deterministic given `(seed, clip_id)`.
 - Spot-check: `scripts/trackA/caption_spotcheck.py` → `data/processed/viewer/spotcheck/` +
-  `reports/caption_spotcheck.html`. **Not verified by a person yet.**
+  `reports/caption_spotcheck.html` (old pack, superseded by the caption review below).
+
+### Caption review (recorded 2026-12-03)
+
+Reviewed by the user in `reports/caption_review.html` (`scripts/trackA/caption_review.py`,
+seed 0): **all 30 clips**, the same clips as the spot-check pack, with the current caption
+wording. Each label was marked right / wrong / unsure.
+
+| Label | Right | Wrong | Unsure |
+|---|---|---|---|
+| compact | 7 | 0 | 0 |
+| end_to_end | 6 | 0 | 1 |
+| no_label | 4 | 0 | 0 |
+| shot | 2 | 0 | 0 |
+| sustained_pressure | 5 | 0 | 0 |
+| tempo_high | 10 | 0 | 0 |
+| tempo_slow | 3 | 0 | 0 |
+| turnovers_few | 9 | 0 | 0 |
+| turnovers_frequent | 4 | 0 | 0 |
+| **Total (51 label rows)** | **50** | **0** | **1** |
+
+- Unsure: clip 5, `end_to_end`.
+- A possession-count mismatch the user noticed earlier was in the old spot-check pack. It does
+  not appear on the new page.
+- Outcome: no thresholds changed and no training files rebuilt.
 
 ## Training files (Gate 2)
 
