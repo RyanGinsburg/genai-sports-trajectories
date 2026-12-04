@@ -80,10 +80,11 @@ def validate(recs: list[dict], split: str, manifest: dict, path: Path, check_dec
     return {"n": len(recs), "tokens": sum(n), "max_len": max(n), "mean_len": sum(n) / len(n)}
 
 
-def batches(n: int, batch: int, epochs: int, seed: int) -> list[tuple[int, list[int]]]:
-    """(epoch, indices) per step; each epoch is a seeded shuffle; the last batch may be smaller."""
+def batches(n: int, batch: int, epochs: int, seed: int, start_epoch: int = 0) -> list[tuple[int, list[int]]]:
+    """(epoch, indices) per step; each epoch is a seeded shuffle; the last batch may be smaller.
+    start_epoch: index of the first epoch (a resumed run continues the shuffle sequence)."""
     out = []
-    for e in range(epochs):
+    for e in range(start_epoch, start_epoch + epochs):
         idx = list(range(n))
         random.Random(f"{seed}|epoch{e}").shuffle(idx)
         out += [(e, idx[i:i + batch]) for i in range(0, n, batch)]
@@ -102,6 +103,10 @@ def parse_args(argv=None):
     ap.add_argument("--grad-clip", type=float, default=1.0)
     ap.add_argument("--batch", type=int, default=8, help="examples per forward_backward call")
     ap.add_argument("--epochs", type=int, default=3)
+    ap.add_argument("--start-epoch", type=int, default=0,
+                    help="0-based index of the first epoch, for resumed runs: epoch e uses the shuffle seeded "
+                         "'<seed>|epoch<e>', so --resume ... --start-epoch 2 --epochs 1 trains what would have "
+                         "been the third epoch of one continuous run")
     ap.add_argument("--max-steps", type=int, default=0, help="stop after this many steps (0 = all; smoke runs)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--eval-every", type=int, default=50, help="steps between validation-loss passes (0 = off)")
@@ -140,7 +145,9 @@ def main(argv=None) -> int:
     d0 = to_datum(train[0], a.datum_format, a.last_position_weight)          # format check before any call
     assert len(d0["input_ids"]) == len(d0["target_tokens"]) == len(d0["weights"])
 
-    plan = batches(len(train), a.batch, a.epochs, a.seed)
+    if a.start_epoch and not a.resume:
+        raise SystemExit("--start-epoch needs --resume (it continues an earlier run)")
+    plan = batches(len(train), a.batch, a.epochs, a.seed, a.start_epoch)
     if a.max_steps:
         plan = plan[: a.max_steps]
     n_steps = len(plan)
@@ -163,7 +170,8 @@ def main(argv=None) -> int:
     print(f"train     {st_tr['n']} examples, {st_tr['tokens']:,} tokens, mean {st_tr['mean_len']:,.0f}, max {st_tr['max_len']:,}")
     print(f"val       {st_va['n']} examples, {st_va['tokens']:,} tokens; {len(eval_idx)} per eval pass ({eval_tokens:,} tokens)")
     print(f"model     {a.base_model}, LoRA rank {a.rank}, lr {a.lr:g}, grad clip {a.grad_clip}, batch {a.batch}, "
-          f"{a.epochs} epochs = {n_steps} steps{' (--max-steps)' if a.max_steps else ''}; datum {a.datum_format} (last-position weight {a.last_position_weight:g})")
+          f"{a.epochs} epochs = {n_steps} steps{' (--max-steps)' if a.max_steps else ''}"
+          f"{f' (epoch index {a.start_epoch} to {a.start_epoch + a.epochs - 1})' if a.start_epoch else ''}; datum {a.datum_format} (last-position weight {a.last_position_weight:g})")
     print(f"cost      train {plan_tokens:,} tokens ({n_steps} steps) x ${price}/1M = ${cost_train:.2f}; "
           f"eval {n_evals} x {eval_tokens:,} = ${cost_eval:.2f} (assumes forward is billed like training); "
           f"total ${est:.2f}. Source {pricing.SOURCE} ({pricing.READ_ON}); storage $0.10/GB/month not included")

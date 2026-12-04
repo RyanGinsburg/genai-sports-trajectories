@@ -188,6 +188,33 @@ def test_epoch_checkpoints():
         shutil.rmtree(REPO_ROOT / "data/processed/river/runs" / name, ignore_errors=True)
 
 
+def test_third_epoch_resume_plan():
+    rt = _load("river_train")
+    full = rt.batches(1260, 8, 3, 0)
+    third = rt.batches(1260, 8, 1, 0, start_epoch=2)
+    assert third == [b for b in full if b[0] == 2] and len(third) == 158
+    assert third != rt.batches(1260, 8, 1, 0)                      # not epoch 1's order again
+    from test_trackA_river_scripts import _exit_msg
+    with no_network():
+        assert "--start-epoch needs --resume" in _exit_msg(rt.main, [
+            "--mode", "caption", "--data-dir", str(D.relative_to(REPO_ROOT)), "--start-epoch", "2", "--no-decode-check"])
+    fake = _FakeTrainRiver()
+    rt.import_river = lambda: fake
+    name = "_test_pilot_e3"
+    try:
+        with no_network(SECRET, allow_socketpair=True):
+            assert rt.main(["--mode", "caption", "--data-dir", str(D.relative_to(REPO_ROOT)), "--epochs", "1",
+                            "--start-epoch", "2", "--run-name", name, "--resume", "river://x/weights/pilot-speed-final",
+                            "--no-decode-check", "--save-every", "0", "--run", "--max-usd", "5"]) == 0
+        assert fake.created == ["river://x/weights/pilot-speed-final"] and fake.steps == 158
+        assert [x[1:] for x in fake.saves] == [(f"{name}-final", "training"), (f"{name}-final-inf", "inference")]
+        steps = _jsonl(REPO_ROOT / "data/processed/river/runs" / name / "steps.jsonl")
+        assert {r["epoch"] for r in steps} == {2}
+    finally:
+        shutil.rmtree(REPO_ROOT / "data/processed/river/runs" / name, ignore_errors=True)
+
+
 if __name__ == "__main__":
     sys.exit(run([test_training_file, test_eval_prompts_and_sampling_loader, test_evaluation_detects_steering,
-                  test_eval_script_writes_report, test_epoch_checkpoints]))
+                  test_eval_script_writes_report, test_epoch_checkpoints,
+                  test_third_epoch_resume_plan]))

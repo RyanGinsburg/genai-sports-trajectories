@@ -118,3 +118,22 @@ Built with `scripts/trackA/build_pilot_speed.py` into `data/processed/river/pilo
   `pilot-speed-epoch1-inf` (inference) after step 158, so epoch 1 and epoch 2 (`-final-inf`) can be
   sampled and compared on the same eval prompts (each at most $1.27). Time: the delta run took about
   12 s per step at about 43k tokens per step; pilot steps carry about 18.6k tokens, so roughly 30-65 min.
+
+## Third epoch: rules fixed before the run (2026-12-05; not approved yet, not run)
+
+Epoch 2 was a partial pass (docs/TRACK_A.md, "Speed-only caption pilot"): Spearman +0.57
+[+0.40, +0.70] passes; slope 0.48 [0.38, 0.57] is just under the 0.5 bar.
+
+- **Training:** resume from the training checkpoint `pilot-speed-final`
+  (`river://65da231c-a7ee-469f-a0f2-387566668a69/weights/pilot-speed-final`). The SDK loads a
+  `river://` string with `load_weights(..., load_optimizer=True)`, so the Adam state and step
+  counter carry over (the step counter already did: 291 -> 449 -> 607). The learning rate has been a
+  constant 2e-4 with no warmup or schedule since the first delta step, so nothing restarts: epoch 3
+  continues the same constant-rate run. `--start-epoch 2` gives it the shuffle a continuous
+  3-epoch run would have had. 158 steps, $4.27 training + $0.43 validation = $4.70; `--max-usd 5`.
+- **Evaluation:** the same 120 prompts (`pilot_speed_r0p5/eval_prompts.jsonl`, unchanged), 2
+  samples each, seed 0, temperature 1.0, scored by `pilot_speed_eval.py` with the same pass
+  criteria (Spearman >= 0.3 with CI > 0 on >= 100 valid samples; slope >= 0.5 with CI > 0).
+- **Reporting:** one table with epochs 1, 2 and 3 in docs/TRACK_A.md, whatever the result.
+- **Stop rule:** no further speed-tag training after epoch 3, whatever the result. A pass or a
+  fail is written up as it is; the criteria are not changed after seeing the numbers.
