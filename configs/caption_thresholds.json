@@ -1,0 +1,180 @@
+{
+ "version": 1,
+ "fitted_on": "train",
+ "view": "idsse_only",
+ "preset": "gen_20s_2p5hz",
+ "n_train_clips": 770,
+ "train_games": [
+  "idsse_DFL-MAT-J03WN1",
+  "idsse_DFL-MAT-J03WOY",
+  "idsse_DFL-MAT-J03WPY",
+  "idsse_DFL-MAT-J03WQQ",
+  "idsse_DFL-MAT-J03WR9"
+ ],
+ "percentile_method": "numpy linear",
+ "definitions": "src/trackA/descriptors.py, src/trackA/captions.py",
+ "labels": {
+  "turnovers_frequent": {
+   "conditions": [
+    {
+     "descriptor": "poss_changes",
+     "op": ">=",
+     "percentile": 80,
+     "value": 3.0
+    }
+   ]
+  },
+  "turnovers_few": {
+   "conditions": [
+    {
+     "descriptor": "poss_changes",
+     "op": "<=",
+     "percentile": 20,
+     "value": 0.0
+    }
+   ]
+  },
+  "end_to_end": {
+   "conditions": [
+    {
+     "descriptor": "half_cross",
+     "op": ">=",
+     "percentile": 80,
+     "value": 2.0
+    },
+    {
+     "descriptor": "poss_changes",
+     "op": ">=",
+     "percentile": 60,
+     "value": 2.0
+    }
+   ]
+  },
+  "sustained_pressure": {
+   "conditions": [
+    {
+     "descriptor": "pressure",
+     "op": ">=",
+     "percentile": 80,
+     "value": 0.72
+    }
+   ]
+  },
+  "tempo_high": {
+   "conditions": [
+    {
+     "descriptor": "speed_mean",
+     "op": ">=",
+     "percentile": 80,
+     "value": 2.718108
+    }
+   ]
+  },
+  "tempo_slow": {
+   "conditions": [
+    {
+     "descriptor": "speed_mean",
+     "op": "<=",
+     "percentile": 20,
+     "value": 1.947824
+    }
+   ]
+  },
+  "stretched": {
+   "conditions": [
+    {
+     "descriptor": "team_area",
+     "op": ">=",
+     "percentile": 80,
+     "value": 1778.504061
+    }
+   ]
+  },
+  "compact": {
+   "conditions": [
+    {
+     "descriptor": "team_area",
+     "op": "<=",
+     "percentile": 20,
+     "value": 1289.422889
+    }
+   ]
+  },
+  "shot": {
+   "conditions": [],
+   "rule": "a shot_at_goal event in the clip (not percentile-based)"
+  }
+ },
+ "train_distribution": {
+  "poss_changes": {
+   "p10": 0.0,
+   "p20": 0.0,
+   "p25": 0.0,
+   "p50": 1.0,
+   "p60": 2.0,
+   "p75": 2.75,
+   "p80": 3.0,
+   "p90": 4.0
+  },
+  "half_cross": {
+   "p10": 0.0,
+   "p20": 0.0,
+   "p25": 0.0,
+   "p50": 1.0,
+   "p60": 1.0,
+   "p75": 2.0,
+   "p80": 2.0,
+   "p90": 3.0
+  },
+  "pressure": {
+   "p10": 0.12,
+   "p20": 0.22,
+   "p25": 0.26,
+   "p50": 0.46,
+   "p60": 0.52,
+   "p75": 0.66,
+   "p80": 0.72,
+   "p90": 0.88
+  },
+  "speed_mean": {
+   "p10": 1.7703,
+   "p20": 1.9478,
+   "p25": 2.0124,
+   "p50": 2.3029,
+   "p60": 2.4308,
+   "p75": 2.6197,
+   "p80": 2.7181,
+   "p90": 2.9496
+  },
+  "team_area": {
+   "p10": 1158.6619,
+   "p20": 1289.4229,
+   "p25": 1339.2894,
+   "p50": 1515.8076,
+   "p60": 1597.8136,
+   "p75": 1724.9698,
+   "p80": 1778.5041,
+   "p90": 1889.3765
+  },
+  "carrier_opp_dist": {
+   "p10": 2.8872,
+   "p20": 3.3964,
+   "p25": 3.7379,
+   "p50": 5.6389,
+   "p60": 6.534,
+   "p75": 8.5962,
+   "p80": 9.5037,
+   "p90": 12.1366
+  },
+  "half_max": {
+   "p10": 0.56,
+   "p20": 0.64,
+   "p25": 0.66,
+   "p50": 0.84,
+   "p60": 0.9,
+   "p75": 1.0,
+   "p80": 1.0,
+   "p90": 1.0
+  }
+ }
+}

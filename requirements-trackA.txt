@@ -1,0 +1,5 @@
+# Track A extras (install on top of requirements.txt): .venv/bin/pip install -r requirements-trackA.txt
+# Tokenizer only: no model weights, no torch, no transformers.
+tokenizers==0.23.3
+# huggingface_hub is pulled in by tokenizers (2.5.0 at install time, 2026-11-29); not imported by Track A.
+# river-client is NOT installed by agents. The user installs it before any --run (see docs/TRACK_A.md).

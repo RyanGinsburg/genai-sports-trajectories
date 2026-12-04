@@ -27,3 +27,12 @@ data/*
 *.npy
 *.npz
 !data/standardized/**/*.parquet
+
+# Track A: secrets and generated outputs (never committed)
+.env
+.env.*
+reports/
+data/processed/
+
+# Caption review tool output (embeds IDSSE tracking data; never committed)
+reports/caption_review.html
