@@ -31,6 +31,12 @@ cannot be loaded for training -- then one model.forward([datum], loss_fn="cross_
 example and condition (batch of 1, so metrics["loss"] is that example's loss). Billing: forward is
 billed as training tokens over the whole datum (prompt + completion; the 2026-12-03 Console showed
 172,088 training tokens for a 32-clip validation forward). Client-side cap --max-usd.
+
+Guards (real run): create_model + ONE probe forward (the smallest request) within --probe-timeout
+(300 s); if it fails, nothing else is submitted. Then the other forwards one at a time inside one
+client-side --batch-timeout (600 s); a timeout stops the run. No request is ever retried. Last, one
+sampling request on the inference checkpoint (max_tokens 1, return_prompt_token_ids=True) checks
+that River tokenizes the sampling text into the trained ids (--no-token-check to skip).
 Outputs: data/processed/river/swap/<name>/ (requests.jsonl, results.jsonl, report.md, run.log).
 """
 
@@ -50,11 +56,12 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 from src.trackA import pricing, tokenizer as tok  # noqa: E402
 from src.trackA.allowlist import assert_record_allowed  # noqa: E402
-from src.trackA.river_io import Budget, api_key, import_river, make_logger, to_datum  # noqa: E402
+from src.trackA.river_io import Budget, api_key, drain_completions, import_river, make_logger, to_datum  # noqa: E402
 
 OUT_ROOT = REPO_ROOT / "data" / "processed" / "river" / "swap"
 DEFAULT_DATA = "data/processed/river/delta_r0p5/caption_test.jsonl"
 DEFAULT_CKPT = "river://150c45b2-361b-4e42-9a42-796255630e26/weights/delta-full-final"
+DEFAULT_INF_CKPT = "river://150c45b2-361b-4e42-9a42-796255630e26/sampler_weights/delta-full-final-inf"
 CONDITIONS = ("correct", "swapped", "none")
 _DESC = re.compile(r"^Description: .*\n", re.M)
 _SPEED = re.compile(r"Players averaged ([\d.]+) m/s")
@@ -171,24 +178,32 @@ def summarize(results: list[dict], conditions: list[str]) -> dict:
         rep["paired"][f"{c}_minus_correct"] = {
             "mean": float(d.mean()) if len(d) else float("nan"), "ci95": [lo, hi],
             "mean_per_token": float(dt.mean()) if len(dt) else float("nan"), "ci95_per_token": [lot, hit],
-            "share_positive": float((d > 0).mean()) if len(d) else float("nan"), "n": int(len(d))}
+            "share_positive": float((d > 0).mean()) if len(d) else float("nan"),
+            "n_positive": int((d > 0).sum()), "n": int(len(d))}
     return rep
 
 
 def report_md(rep: dict, meta: dict) -> str:
     L = [f"# Swapped-caption likelihood test: {meta['name']}", "",
+         *([f"status: **{meta['status']}**; forwards ok {meta['n_forwards_ok']}, failed {len(meta['failures'])}; "
+            f"about ${meta['spent_usd_estimate']:.2f} (client estimate)", ""] if "status" in meta else []),
          f"checkpoint {meta['checkpoint']}; data {meta['data']}; {rep['n_examples_complete']} examples "
          f"with all conditions; swap={meta['swap']}, seed={meta['seed']}", "",
          "| condition | mean loss | mean loss per completion token |", "|---|---|---|"]
     for c, v in rep["conditions"].items():
         L.append(f"| {c} | {v['mean_loss']:.2f} | {v['mean_loss_per_token']:.5f} |")
-    L += ["", "| paired difference | mean [95% CI] | per token [95% CI] | share > 0 | n |", "|---|---|---|---|---|"]
+    L += ["", "| paired difference | mean [95% CI] | per token [95% CI] | examples > 0 | n |", "|---|---|---|---|---|"]
     for k, v in rep["paired"].items():
         L.append(f"| {k} | {v['mean']:+.2f} [{v['ci95'][0]:+.2f}, {v['ci95'][1]:+.2f}] | "
                  f"{v['mean_per_token']:+.5f} [{v['ci95_per_token'][0]:+.5f}, {v['ci95_per_token'][1]:+.5f}] | "
-                 f"{v['share_positive']:.2f} | {v['n']} |")
+                 f"{v['n_positive']} | {v['n']} |")
     L += ["", "b - a > 0 with a CI above 0: the model uses the caption. A CI around 0: it ignores it.",
           "'none' is out of distribution (training always had a description line)."]
+    for f in meta.get("failures", []):
+        L.append(f"- failed: {f['stage']} {f['id']} ({f['condition']}): {f['kind']}, {f['error'][:200]}")
+    if "token_check" in meta:
+        L += ["", f"token-id check (River's tokenization of the sampling prompt vs the trained ids): "
+                  f"{json.dumps(meta['token_check'])}"]
     return "\n".join(L) + "\n"
 
 
@@ -215,6 +230,14 @@ def parse_args(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="explicit dry run (the default without --run)")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--max-usd", type=float, default=None)
+    ap.add_argument("--probe-timeout", type=float, default=300.0,
+                    help="seconds for create_model + the single probe forward (also the token check); "
+                         "on timeout nothing else is submitted")
+    ap.add_argument("--batch-timeout", type=float, default=600.0,
+                    help="client-side deadline in seconds for all forwards after the probe")
+    ap.add_argument("--token-check-checkpoint", default=DEFAULT_INF_CKPT,
+                    help="inference checkpoint for the one return_prompt_token_ids sampling request")
+    ap.add_argument("--no-token-check", action="store_true")
     return ap.parse_args(argv)
 
 
@@ -267,49 +290,220 @@ def main(argv=None) -> int:
     key = api_key()
     river = import_river()
     log = make_logger("caption_swap_test", out / "run.log")
-    budget = Budget(a.max_usd)
-    results = []
-    from contextlib import closing  # noqa: PLC0415
-    with closing(river.Client(api_key=key)) as client:
+    meta = {"name": name, "checkpoint": a.checkpoint, "data": str(data.relative_to(REPO_ROOT)), "swap": a.swap,
+            "seed": a.seed, "probe_timeout_s": a.probe_timeout, "batch_timeout_s": a.batch_timeout}
+    state = {"results": [], "failures": [], "status": "started", "token_check": {"status": "not run"},
+             "budget": Budget(a.max_usd), "out": out}
+    try:
+        _real_run(a, river, key, reqs, conditions, log, state)
+    finally:
+        _finish(out, meta, conditions, state, log)
+        if _HUNG:
+            log.error("a call never returned (%s); exiting without closing the session", ", ".join(_HUNG))
+            import logging, os  # noqa: E401, PLC0415
+            logging.shutdown()
+            sys.stdout.flush()
+            os._exit(3)
+    return 0 if state["status"] == "complete" else 2
+
+
+def _timeout_types(river) -> tuple:
+    return tuple({getattr(river, "RiverTimeoutError", TimeoutError), TimeoutError})
+
+
+_HUNG: list[str] = []   # calls whose SDK timeout did not fire; the process then exits without closing the session
+
+
+def _guarded(fn, timeout: float, what: str):
+    """Run fn() with a client-side wall-clock deadline (backstop to the SDK's own timeout=)."""
+    import threading  # noqa: PLC0415
+    box = {}
+
+    def target():
+        try:
+            box["value"] = fn()
+        except BaseException as e:  # noqa: BLE001
+            box["error"] = e
+    t = threading.Thread(target=target, daemon=True, name=what)
+    t.start()
+    t.join(timeout + 30)
+    if t.is_alive():
+        _HUNG.append(what)
+        raise TimeoutError(f"{what}: no answer within {timeout + 30:.0f} s (client-side deadline)")
+    if "error" in box:
+        raise box["error"]
+    return box["value"]
+
+
+def _forward_row(r: dict, fr) -> dict:
+    row = {k: v for k, v in r.items() if k not in ("input_ids", "weights", "prompt")}
+    row["loss"] = float(fr.metrics["loss"])
+    row["metrics"] = {k: float(v) for k, v in fr.metrics.items() if isinstance(v, (int, float))}
+    lp = getattr(fr, "logprobs", None)
+    if lp:
+        arr = np.asarray(lp[0], float)
+        w = np.asarray(r["weights"], float)
+        if arr.shape == w.shape:
+            row["nll_weighted_from_logprobs"] = float(-(arr * w).sum())
+    return row
+
+
+def _real_run(a, river, key, reqs, conditions, log, state) -> None:
+    """Probe forward (stop if it fails) -> remaining forwards under one batch deadline -> token-id check.
+    No retries anywhere: every request is submitted at most once."""
+    timeouts = _timeout_types(river)
+    budget, results, failures = state["budget"], state["results"], state["failures"]
+    client = river.Client(api_key=key)
+    try:
         models = client.get_capabilities()
         if a.base_model not in models:
             raise SystemExit(f"{a.base_model} is not enabled for this API key; available: {sorted(models)}")
-        with client.session(project=a.project) as session:
-            t0 = time.monotonic()
-            model = session.create_model(base_model=a.base_model, lora=river.LoraConfig(rank=a.lora_rank),
-                                         checkpoint=a.checkpoint)
-            log.info("model %s created from %s in %.0f s", getattr(model, "model_id", "?"), a.checkpoint,
-                     time.monotonic() - t0)
-            for i, r in enumerate(reqs, 1):
-                c = pricing.train_cost(r["n_total"], a.base_model)
-                if not budget.can_spend(c):
-                    log.info("STOPPED before request %d/%d: spend cap ($%.2f spent)", i, len(reqs), budget.spent)
-                    break
-                fr = model.forward([to_datum(r)], loss_fn="cross_entropy")
-                budget.add(c)
-                row = {k: v for k, v in r.items() if k not in ("input_ids", "weights", "prompt")}
-                row["loss"] = float(fr.metrics["loss"])
-                row["metrics"] = {k: float(v) for k, v in fr.metrics.items() if isinstance(v, (int, float))}
-                lp = getattr(fr, "logprobs", None)
-                if lp:
-                    arr = np.asarray(lp[0], float)
-                    w = np.asarray(r["weights"], float)
-                    if arr.shape == w.shape:
-                        row["nll_weighted_from_logprobs"] = float(-(arr * w).sum())
-                results.append(row)
-                if i % 10 == 0 or i == len(reqs):
-                    write_jsonl(results, out / "results.jsonl")
-                    log.info("%d/%d forwards, about $%.2f spent", i, len(reqs), budget.spent)
+        cm = client.session(project=a.project)
+        session = cm.__enter__()
+        try:
+            _steps(a, river, session, reqs, log, state, timeouts, budget, results, failures)
+        finally:
+            if not _HUNG:           # closing a session with a hung call could block forever
+                cm.__exit__(None, None, None)
+    finally:
+        if not _HUNG:
+            client.close()
+
+
+def _steps(a, river, session, reqs, log, state, timeouts, budget, results, failures) -> None:
+    # 1. load the trained adapter (no tokens billed) and send ONE forward: the smallest request
+    t0 = time.monotonic()
+    state["status"] = "probe"
+    probe = min((r for r in reqs if r["condition"] == "correct"), key=lambda r: r["n_total"])
+    try:
+        model = _guarded(lambda: session.create_model(
+            base_model=a.base_model, lora=river.LoraConfig(rank=a.lora_rank), checkpoint=a.checkpoint,
+            timeout=a.probe_timeout), a.probe_timeout, "create_model")
+        log.info("model %s created from %s in %.0f s", getattr(model, "model_id", "?"), a.checkpoint,
+                 time.monotonic() - t0)
+        left = max(1.0, a.probe_timeout - (time.monotonic() - t0))
+        log.info("probe: 1 forward (%s, %s, %d tokens), timeout %.0f s", probe["id"], probe["condition"],
+                 probe["n_total"], left)
+        budget.add(pricing.train_cost(probe["n_total"], a.base_model))
+        fr = _guarded(lambda: model.forward([to_datum(probe)], loss_fn="cross_entropy", timeout=left),
+                      left, "probe forward")
+    except Exception as e:  # noqa: BLE001
+        kind = "timeout" if isinstance(e, timeouts) else "error"
+        failures.append({"id": probe["id"], "condition": probe["condition"], "stage": "probe",
+                         "kind": kind, "error": f"{type(e).__name__}: {e}"[:500]})
+        state["status"] = f"probe {kind}"
+        log.error("STOPPED: the probe failed after %.0f s (%s: %s). Nothing else was submitted. "
+                  "Check the River run page (worker, pending count) before trying again.",
+                  time.monotonic() - t0, type(e).__name__, str(e)[:300])
+        return
+    dt = time.monotonic() - t0
+    results.append(_forward_row(probe, fr))
+    log.info("probe OK in %.0f s (loss %.2f). Remaining %d forwards, batch deadline %.0f s",
+             dt, results[-1]["loss"], len(reqs) - 1, a.batch_timeout)
+
+    # 2. the other forwards, one at a time, all inside one client-side deadline
+    state["status"] = "batch"
+    deadline = time.monotonic() + a.batch_timeout
+    rest = [r for r in reqs if r is not probe]
+    consecutive = 0
+    for i, r in enumerate(rest, 1):
+        left = deadline - time.monotonic()
+        if left <= 0:
+            state["status"] = "batch deadline"
+            log.error("STOPPED: batch deadline (%.0f s) reached after %d/%d forwards; the rest were "
+                      "not submitted", a.batch_timeout, i - 1, len(rest))
+            return
+        c = pricing.train_cost(r["n_total"], a.base_model)
+        if not budget.can_spend(c):
+            state["status"] = "spend cap"
+            log.error("STOPPED before forward %d/%d: spend cap ($%.2f spent)", i, len(rest), budget.spent)
+            return
+        budget.add(c)       # counted even if it fails: a failed request may still be billed
+        try:
+            fr = _guarded(lambda: model.forward([to_datum(r)], loss_fn="cross_entropy", timeout=left),
+                          left, f"forward {i}")
+        except timeouts as e:
+            failures.append({"id": r["id"], "condition": r["condition"], "stage": "batch",
+                             "kind": "timeout", "error": f"{type(e).__name__}: {e}"[:500]})
+            state["status"] = "batch deadline"
+            log.error("STOPPED: forward %d/%d timed out (batch deadline); the rest were not submitted",
+                      i, len(rest))
+            return
+        except Exception as e:  # noqa: BLE001
+            failures.append({"id": r["id"], "condition": r["condition"], "stage": "batch",
+                             "kind": "error", "error": f"{type(e).__name__}: {e}"[:500]})
+            log.error("forward %d/%d failed (%s: %s); not retried", i, len(rest), type(e).__name__,
+                      str(e)[:300])
+            consecutive += 1
+            if consecutive >= 3:
+                state["status"] = "repeated errors"
+                log.error("STOPPED: 3 failures in a row")
+                return
+            continue
+        consecutive = 0
+        results.append(_forward_row(r, fr))
+        if i % 10 == 0 or i == len(rest):
+            write_jsonl(results, state["out"] / "results.jsonl")
+            log.info("%d/%d forwards, %.0f s left, about $%.2f spent", i + 1, len(reqs),
+                     deadline - time.monotonic(), budget.spent)
+    state["status"] = "complete"
+
+    # 3. token-id check: one sampling request, 1 output token, on the inference checkpoint
+    if a.no_token_check:
+        state["token_check"] = {"status": "skipped (--no-token-check)"}
+        return
+    state["token_check"] = _token_check(a, session, probe, budget, log, timeouts)
+
+
+def _token_check(a, session, probe: dict, budget, log, timeouts) -> dict:
+    trained = probe["input_ids"][: probe["n_prompt"]]
+    ckpt = a.token_check_checkpoint
+    log.info("token check: 1 sampling request (max_tokens 1, return_prompt_token_ids) on %s, timeout %.0f s",
+             ckpt, a.probe_timeout)
+    budget.add(pricing.sample_cost(len(trained), 1, a.base_model))
+    t0 = time.monotonic()
+    try:
+        def call():
+            pending = session.submit_sampling_batch(
+                prompts=[probe["prompt"]], base_model=a.base_model, checkpoint=ckpt, num_samples=1, max_tokens=1,
+                temperature=1.0, stop=[tok.eos_token()], seed=a.seed, return_prompt_token_ids=True,
+                timeout=a.probe_timeout)
+            log.info("token check submitted: request ids %s", ",".join(getattr(pending, "request_ids", []) or []))
+            return drain_completions(pending)
+        comps = _guarded(call, a.probe_timeout, "token check")
+    except Exception as e:  # noqa: BLE001
+        kind = "timeout" if isinstance(e, timeouts) else "error"
+        log.error("token check %s after %.0f s: %s: %s", kind, time.monotonic() - t0, type(e).__name__, str(e)[:300])
+        return {"status": kind, "error": f"{type(e).__name__}: {e}"[:500]}
+    s = comps[0].sample if comps else None
+    if comps and comps[0].error is not None:
+        return {"status": "error", "error": str(comps[0].error)[:500]}
+    river_ids = list(getattr(s, "prompt_token_ids", None) or [])
+    if not river_ids:
+        return {"status": "not returned", "n_trained": len(trained)}
+    out = {"status": "match" if river_ids == trained else "mismatch", "n_trained": len(trained),
+           "n_river": len(river_ids), "prompt": probe["id"]}
+    if river_ids != trained:
+        k = next((j for j, (x, y) in enumerate(zip(river_ids, trained)) if x != y), min(len(river_ids), len(trained)))
+        out.update(first_diff=k, river_around=river_ids[max(0, k - 3): k + 5], trained_around=trained[max(0, k - 3): k + 5],
+                   river_text_around=tok.decode(river_ids[max(0, k - 3): k + 5]),
+                   trained_text_around=tok.decode(trained[max(0, k - 3): k + 5]))
+    log.info("token check: %s (River %d ids, trained %d ids)", out["status"], len(river_ids), len(trained))
+    return out
+
+
+def _finish(out: Path, meta: dict, conditions: list[str], state: dict, log) -> None:
+    results = state["results"]
     write_jsonl(results, out / "results.jsonl")
     rep = summarize(results, conditions)
-    meta = {"name": name, "checkpoint": a.checkpoint, "data": str(data.relative_to(REPO_ROOT)), "swap": a.swap,
-            "seed": a.seed, "spent_usd_estimate": budget.spent}
+    meta = {**meta, "status": state["status"], "spent_usd_estimate": state["budget"].spent,
+            "n_forwards_ok": len(results), "failures": state["failures"], "token_check": state["token_check"]}
     (out / "report.json").write_text(json.dumps({"meta": meta, **rep}, indent=1), encoding="utf-8")
     md = report_md(rep, meta)
     (out / "report.md").write_text(md, encoding="utf-8")
     print(md)
-    log.info("done: about $%.2f spent -> %s", budget.spent, out / "report.md")
-    return 0
+    log.info("%s: %d forwards ok, %d failed, about $%.2f spent (estimate; check the Console Usage page) -> %s",
+             state["status"], len(results), len(state["failures"]), state["budget"].spent, out / "report.md")
 
 
 if __name__ == "__main__":
