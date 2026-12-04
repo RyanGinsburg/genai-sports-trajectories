@@ -348,6 +348,7 @@ Quick capacity check before a long sampling run (one prompt, about $0.01, gives 
   wrong direction); tempo: mean speed 1.94 vs 1.99 m/s (p 0.22), where real clips are 2.95 vs
   1.77. Generated clips are mostly calm and slow whatever the caption. 13-19 usable samples per
   side.
+- **Caption facts vs measured stats** (`scripts/trackA/steer_analysis.py`, 2026-12-04): on the 101 fully valid caption samples, Spearman rank correlations between the number stated in the caption and the same number measured on the generated clip are +0.04 (average speed), 0.00 (midfield crossings), +0.04 (possession changes) and -0.08 (final-third share); the median speed gap between the 2 samples of the same prompt is 0.63 m/s. The model ignores the captions.
 - **Limits:** one test match; one model and one representation (delta), so no comparison yet.
 
 ## River facts used (from docs.river.ai, read 2026-11-29)
