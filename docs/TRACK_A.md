@@ -61,8 +61,8 @@ Caption review
 River runs (results under "Runs")
 - [x] 17. $2 smoke run: training, sampling, evaluation end to end (2026-12-03)
 - [x] 18. Full training, delta @ 0.5 m, mixed (2026-12-03)
-- [ ] 19. Full sampling of the delta model: blocked by River inference capacity (2026-12-03); retry with `--retry-tag 2`
-- [ ] 20. Evaluate the delta model
+- [x] 19. Full sampling of the delta model: blocked by River inference capacity on 2026-12-03, done 2026-12-04
+- [x] 20. Evaluate the delta model (2026-12-04)
 - [ ] 21. Decide on the nolabel run (est. $31.32) after 20
 
 ## Decisions
@@ -245,16 +245,17 @@ Not documented, worked around:
 - Whether loss-masked prompt tokens and `model.forward` (validation loss) are billed. The
   estimates assume every token is billed at the training price.
 
-## Runs (2026-12-03)
+## Runs (2026-12-03 and 2026-12-04)
 
-All numbers from `data/processed/river/runs/*/train.log`, `steps.jsonl` and
-`data/processed/river/eval/smoke/report.md` (git-ignored). The loss is River's reported
+All numbers from `data/processed/river/runs/*/train.log`, `steps.jsonl`,
+`data/processed/river/samples/*/sample.log` and `data/processed/river/eval/*/report.md` (git-ignored). The loss is River's reported
 cross-entropy, a sum over tokens (its exact normalisation isn't documented), so only its trend
 is used. "Spent" is the scripts' client-side estimate.
 
 **Spend.** Console Usage for this key, last 30 days as of 2026-12-03 evening: **$21.17**
 (14.4M training tokens, 67.7k completion tokens). Scripts: smoke training $1.38, smoke sampling $0.11 (plus a first sampling
-attempt that crashed on the async API, about $0.04), full training $19.65.
+attempt that crashed on the async API, about $0.04), full training $19.65; on 2026-12-04 a
+one-prompt capacity test about $0.01 and the full sampling about $2.10. Total about $23.3.
 
 ### Smoke run (run `6e402932-2738-4022-947e-80c400e1f18a`)
 
@@ -278,7 +279,7 @@ attempt that crashed on the async API, about $0.04), full training $19.65.
 - Checkpoints: `delta-full-step100`, `delta-full-step200`, `delta-full-final` (training),
   `delta-full-final-inf` (inference: `river://150c45b2-361b-4e42-9a42-796255630e26/sampler_weights/delta-full-final-inf`).
 
-### Full sampling: blocked by River inference capacity
+### Full sampling: blocked by River inference capacity on 2026-12-03, done 2026-12-04
 
 - 17:14: 115 continuations in one call (old script). Pending on River, then failed after 7200.1 s
   with no output. The Mac also slept 17:28-17:32 during the wait. Stopped with Ctrl+C at 18:02.
@@ -293,15 +294,61 @@ attempt that crashed on the async API, about $0.04), full training $19.65.
   pending. So the cause is River's inference capacity, not this model or the request size.
 - No output tokens were generated for any of these requests (Console), so none was billed.
   Dedicated deployments are not enabled for the team (Console: "Contact River to enable access").
-  Next step: River support (draft with these run and request ids, 2026-12-03).
-- Retry once Inference capacity is back. `--retry-tag 2` makes new requests instead of
-  re-attaching to the timed-out ones:
+  A message to River support was drafted with these run and request ids.
+- 2026-12-04 00:00: one-prompt test to the smoke checkpoint timed out after 120 s. 00:08: a
+  base-model request (no LoRA, no checkpoint; "The capital of France is", 8 tokens) also timed
+  out. So inference was down for `Qwen/Qwen3.5-9B` in general, not only for LoRA checkpoints.
+- 2026-12-04 11:05: the one-prompt test came back in 66 s without errors, so capacity was back.
+- 2026-12-04 11:06-11:12: full sampling with `--retry-tag 2` (new requests, not re-attaching to
+  the timed-out ones): 16 calls of 16-25 s each, **235 samples, 0 errors**, about $2.10.
+  `stop_reason`: 232 `stop`, 3 `length` (2 continuations, 1 caption sample).
 
 ```bash
 caffeinate -i .venv/bin/python scripts/trackA/river_sample.py \
     --checkpoint river://150c45b2-361b-4e42-9a42-796255630e26/sampler_weights/delta-full-final-inf \
     --name delta-full --retry-tag 2 --run --max-usd 4
 ```
+
+Quick capacity check before a long sampling run (one prompt, about $0.01, gives up after 120 s):
+
+```bash
+.venv/bin/python scripts/trackA/river_sample.py \
+    --checkpoint river://6e402932-2738-4022-947e-80c400e1f18a/sampler_weights/smoke-final-inf \
+    --n-continue 1 --steer-per-side 0 --name capacity-test --fresh --retry-tag "$(date +%s)" \
+    --call-timeout 120 --run --max-usd 0.1
+```
+
+### Evaluation of the delta model (2026-12-04, `eval/delta-full/report.md`)
+
+235 samples on the held-out test match (IDSSE J03WMX): 115 continuations (8 s observed,
+12 s generated) and 120 caption samples (10 prompts per side of 3 pairs, 2 samples each).
+
+- **Validity:** mean rate 0.968; 0.877 of samples fully valid (105 of 115 continuations). Line
+  errors: `delta_no_base` 3511, `bad_token` 188, `wrong_count` 19, `truncated_last_line` 17,
+  `frame_count` 7. Delta drift: resync excess mean -0.069 m (max 2.954); 10 clips with a resync
+  jump > 4.8 m; 3565 clamped values.
+- **Continuation, players, ADE / FDE in m (all samples, missing filled):**
+
+| method | 2 s | 4 s | 8 s | 12 s |
+|---|---|---|---|---|
+| model | 1.68 / 2.91 | 3.56 / 7.24 | **7.76** / 15.67 | 11.57 / 21.91 |
+| constant velocity | **1.36 / 2.66** | **3.36** / 7.29 | 8.21 / 17.88 | 13.35 / 28.35 |
+| stand-still | 2.70 / 4.41 | 4.69 / 8.10 | 8.00 / **13.52** | **10.46 / 16.71** |
+
+  Fully valid samples only give nearly the same numbers (model ADE at 12 s: 11.53).
+  Constant velocity is best up to 4 s, the model has the lowest ADE at 8 s, stand-still is best
+  at 12 s. The model beats constant velocity at 8 and 12 s.
+- **Ball** (all, filled): model ADE 27.21 / FDE 44.07 m; constant velocity 46.22 / 90.35 m.
+- **Plausibility:** on the pitch (lines) 0.948 generated vs 0.998 real; speed p50 / p95 / p99
+  1.77 / 5.15 / 6.73 m/s generated vs 2.04 / 5.03 / 6.55 real; player teleports 0.00094
+  (real 0), ball teleports 0.00200 (real 0.00053).
+- **Steering (positions-only possession proxy for both reference and generated):** no pair
+  separates. Generated medians A vs B: turnovers 0 vs 0 possession changes (p 0.75);
+  end-to-end vs one-sided: half crossings 1 vs 1 (p 0.49), pressure 0.38 vs 0.26 (p 0.63,
+  wrong direction); tempo: mean speed 1.94 vs 1.99 m/s (p 0.22), where real clips are 2.95 vs
+  1.77. Generated clips are mostly calm and slow whatever the caption. 13-19 usable samples per
+  side.
+- **Limits:** one test match; one model and one representation (delta), so no comparison yet.
 
 ## River facts used (from docs.river.ai, read 2026-11-29)
 
