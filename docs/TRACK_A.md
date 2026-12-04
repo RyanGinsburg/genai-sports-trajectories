@@ -349,6 +349,26 @@ Quick capacity check before a long sampling run (one prompt, about $0.01, gives 
   1.77. Generated clips are mostly calm and slow whatever the caption. 13-19 usable samples per
   side.
 - **Caption facts vs measured stats** (`scripts/trackA/steer_analysis.py`, 2026-12-04): on the 101 fully valid caption samples, Spearman rank correlations between the number stated in the caption and the same number measured on the generated clip are +0.04 (average speed), 0.00 (midfield crossings), +0.04 (possession changes) and -0.08 (final-third share); the median speed gap between the 2 samples of the same prompt is 0.63 m/s. The model ignores the captions.
+- **Swapped-caption likelihood test** (`scripts/trackA/caption_swap_test.py --run --max-usd 1`,
+  2026-12-04 11:42-11:50; report `data/processed/river/swap/delta_r0p5_caption_test_n36_random/`, git-ignored).
+  36 held-out caption examples (test match J03WMX), loss on the clip tokens only (about 5,035 per
+  example) under three prompts, 108 forwards on `delta-full-final`, 0 failed, about $0.85 (client
+  estimate). Model loaded in 24 s; the single probe forward took about 2 s; all 108 done in 3.5 min.
+
+  | condition | mean loss | per clip token |
+  |---|---|---|
+  | correct caption | 2513.48 | 0.49919 |
+  | swapped caption | 2513.45 | 0.49918 |
+  | no description line | 2514.18 | 0.49933 |
+
+  Swapped - correct: -0.03 [95% bootstrap CI -0.58, +0.54]; correct < swapped in 18 of 36.
+  None - correct: +0.70 [-0.08, +1.48] (out of distribution; side note only). **Verdict: the model
+  does not read the captions**, so the retrain plan applies (`docs/TRACK_A_CAPTION_PLAN.md`);
+  lower-temperature sampling would not help. The token-id check (1 sampling request,
+  `return_prompt_token_ids=True`, request `09b104fa-9d86-4f7a-a51e-f3b76f3a903e`) timed out after
+  300 s ("Sampling timed out"): River inference was again unavailable while the training-side
+  forwards worked. River's tokenization of sampling text is therefore still unverified; the
+  swap test itself sends our token ids, so it does not depend on it.
 - **Limits:** one test match; one model and one representation (delta), so no comparison yet.
 
 ## River facts used (from docs.river.ai, read 2026-11-29)
