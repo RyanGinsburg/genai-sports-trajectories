@@ -111,12 +111,13 @@ def estimate(recs: list[dict], model: str) -> tuple[int, int, float]:
     return pin, pout, pricing.sample_cost(pin, pout, model)
 
 
-def chunks(recs: list[dict]) -> list[list[dict]]:
-    """Group prompts with the same (num_samples, max_tokens) into calls of <= 128 samples."""
+def chunks(recs: list[dict], max_samples: int = MAX_SAMPLES_PER_BATCH) -> list[list[dict]]:
+    """Group prompts with the same (num_samples, max_tokens) into calls of <= max_samples samples."""
+    max_samples = min(max_samples, MAX_SAMPLES_PER_BATCH)
     out, cur, key = [], [], None
     for r in recs:
         k = (r["num_samples"], r["max_tokens"])
-        if cur and (k != key or (len(cur) + 1) * r["num_samples"] > MAX_SAMPLES_PER_BATCH):
+        if cur and (k != key or (len(cur) + 1) * r["num_samples"] > max_samples):
             out.append(cur)
             cur = []
         cur.append(r)
@@ -127,9 +128,42 @@ def chunks(recs: list[dict]) -> list[list[dict]]:
 
 
 def write_jsonl(recs: list[dict], path: Path) -> None:
-    with path.open("w", encoding="utf-8") as f:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w", encoding="utf-8") as f:
         for r in recs:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    tmp.replace(path)          # atomic: an interrupted write never leaves a half file
+
+
+def load_done(path: Path, recs: list[dict], checkpoint: str | None) -> list[dict]:
+    """Samples from an earlier run of the same output folder that can be kept on resume.
+
+    A prompt counts as done only if all its num_samples samples came back without an error;
+    otherwise its samples are dropped and the prompt is sampled again (so sample_index never
+    repeats). Refuses to mix checkpoints."""
+    if not path.exists():
+        return []
+    old = [json.loads(l) for l in path.open(encoding="utf-8") if l.strip()]
+    models = {s.get("model") for s in old}
+    if checkpoint and models - {checkpoint}:
+        raise SystemExit(f"{path} holds samples from {sorted(map(str, models))}, not {checkpoint}; "
+                         "use another --name or --fresh")
+    need = {r["id"]: r["num_samples"] for r in recs}
+    good: dict[str, list[dict]] = {}
+    for s in old:
+        if s.get("error") is None and s.get("id") in need:
+            good.setdefault(s["id"], []).append(s)
+    return [s for i, ss in good.items() if len({x["sample_index"] for x in ss}) >= need[i] for s in ss]
+
+
+def idempotency_key(name: str, checkpoint: str, seed: int, temperature: float, ch: list[dict], tag: str = "") -> str:
+    """Same prompts + settings -> same key, so a re-run after an interruption re-attaches to the
+    requests River already accepted instead of paying for them again (river-client 0.24.0:
+    submit_sampling_batch(idempotency_key=...), "retry the same immutable admission envelope")."""
+    import uuid  # noqa: PLC0415
+    basis = "|".join([name, checkpoint, str(seed), repr(temperature), str(ch[0]["num_samples"]),
+                      str(ch[0]["max_tokens"]), tag] + [r["id"] for r in ch])
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "trackA-river-sample:" + basis))
 
 
 def parse_args(argv=None):
@@ -152,7 +186,14 @@ def parse_args(argv=None):
     ap.add_argument("--name", default=None, help="output folder name under data/processed/river/samples/")
     ap.add_argument("--fake", choices=("gt", "cv"), default=None, help="offline fake model instead of River")
     ap.add_argument("--run", action="store_true")
-    ap.add_argument("--max-usd", type=float, default=None)
+    ap.add_argument("--max-usd", type=float, default=None, help="spend cap for THIS invocation (resumed runs start at 0)")
+    ap.add_argument("--chunk-samples", type=int, default=16,
+                    help="samples per River call (<= 128); results are saved after each call")
+    ap.add_argument("--call-timeout", type=float, default=900.0,
+                    help="seconds to wait for one call before its unfinished samples count as errors (re-run to retry)")
+    ap.add_argument("--fresh", action="store_true", help="ignore an existing samples.jsonl instead of resuming")
+    ap.add_argument("--retry-tag", default="",
+                    help="change the idempotency keys (only to force River to resample prompts that came back with errors)")
     return ap.parse_args(argv)
 
 
@@ -175,20 +216,29 @@ def main(argv=None) -> int:
     out = SAMPLES_ROOT / name
     out.mkdir(parents=True, exist_ok=True)
     write_jsonl(recs, out / "prompts.jsonl")
-    pin, pout, cost = estimate(recs, a.base_model)
+    kept = [] if (a.fresh or a.fake) else load_done(out / "samples.jsonl", recs, a.checkpoint)
+    done_ids = {s["id"] for s in kept}
+    todo = [r for r in recs if r["id"] not in done_ids]
+    pin, pout, cost = estimate(todo, a.base_model)
     n_cont = sum(r["kind"] == "continue" for r in recs)
     by_pair = {p: {s: sum(r["pair"] == p and r["side"] == s for r in recs) for s in "AB"} for p in PAIRS}
-    cs = chunks(recs)
+    cs = chunks(todo, a.chunk_samples)
     print("FAKE MODEL " + a.fake if a.fake else ("RUN" if a.run else "DRY RUN (no network calls)"))
     print(f"prompts   {len(recs)}: continue {n_cont} (x{a.k_continue}), steer {by_pair} (x{a.k_steer}) -> {out.relative_to(REPO_ROOT)}/prompts.jsonl")
+    if kept:
+        print(f"resume    {len(done_ids)} prompts already done ({len(kept)} samples kept in samples.jsonl); "
+              f"{len(todo)} prompts left")
     mt = {k: next((r['max_tokens'] for r in recs if r['kind'] == k), 0) for k in ('continue', 'steer')}
     print(f"tokens    prompt {pin:,}; output at most {pout:,} (max_tokens continue {mt['continue']:,}, steer {mt['steer']:,}: "
           f"1.25 x the longest true completion)")
     print(f"cost      at most ${cost:.2f} (input ${pricing.PRICES[a.base_model]['sample_input']}/1M, output "
           f"${pricing.PRICES[a.base_model]['sample_output']}/1M; {pricing.SOURCE}, {pricing.READ_ON})")
-    print(f"planned   {len(cs)} x session.submit_sampling_batch(prompts=<<= {MAX_SAMPLES_PER_BATCH} samples>, "
+    print(f"planned   {len(cs)} x session.submit_sampling_batch(prompts=<<= {min(a.chunk_samples, MAX_SAMPLES_PER_BATCH)} samples>, "
           f"base_model={a.base_model!r}, checkpoint={a.checkpoint or '<river://...>'!r}, num_samples=k, "
-          f"max_tokens=..., temperature={a.temperature}, stop=[{tok.eos_token()!r}], seed={a.seed})")
+          f"max_tokens=..., temperature={a.temperature}, stop=[{tok.eos_token()!r}], seed={a.seed}, "
+          f"idempotency_key=<per call>, timeout={a.call_timeout:.0f})")
+    print("          saved after every call; re-running the same command resumes (same keys: River should "
+          "re-attach to accepted calls instead of charging again)")
 
     if a.fake:
         by_id = {c.clip_id: c for c, _, _ in test_clips()}
@@ -214,7 +264,11 @@ def main(argv=None) -> int:
     river = import_river()
     log = make_logger("river_sample", out / "sample.log")
     budget = Budget(a.max_usd)
-    samples = []
+    samples = list(kept)
+    if kept:
+        log.info("resuming: %d prompts done, %d left in %d calls", len(done_ids), len(todo), len(cs))
+    if not cs:
+        log.info("nothing left to sample")
     from contextlib import closing  # noqa: PLC0415
     with closing(river.Client(api_key=key)) as client:
         models = client.get_capabilities()          # model names this key may use (docs: per account)
@@ -228,13 +282,15 @@ def main(argv=None) -> int:
                     log.info("STOPPED before call %d/%d: spend cap ($%.2f spent, call worst case $%.2f)",
                              ci, len(cs), budget.spent, worst)
                     break
+                ikey = idempotency_key(name, a.checkpoint, a.seed, a.temperature, ch, a.retry_tag)
+                t0 = time.monotonic()
                 pending = session.submit_sampling_batch(
                     prompts=[r["prompt"] for r in ch], base_model=a.base_model, checkpoint=a.checkpoint,
                     num_samples=ch[0]["num_samples"], max_tokens=ch[0]["max_tokens"], temperature=a.temperature,
-                    stop=[tok.eos_token()], seed=a.seed)
+                    stop=[tok.eos_token()], seed=a.seed, idempotency_key=ikey, timeout=a.call_timeout)
                 # River keeps running accepted requests even if waiting here fails; log their ids
-                log.info("call %d/%d submitted: %d request ids %s", ci, len(cs),
-                         len(pending.request_ids), ",".join(pending.request_ids))
+                log.info("call %d/%d submitted (%d prompts, key %s): request ids %s", ci, len(cs), len(ch), ikey,
+                         ",".join(pending.request_ids))
                 for comp in drain_completions(pending):
                     r = ch[comp.prompt_index]
                     s = comp.sample
@@ -246,9 +302,14 @@ def main(argv=None) -> int:
                                     "error": None if comp.error is None else str(comp.error),
                                     "model": a.checkpoint})
                 write_jsonl(samples, out / "samples.jsonl")
-                log.info("call %d/%d done: %d samples so far, about $%.2f spent", ci, len(cs), len(samples), budget.spent)
-    log.info("wrote %d samples -> %s. Evaluate: scripts/trackA/evaluate.py --samples %s", len(samples),
-             out / "samples.jsonl", out / "samples.jsonl")
+                n_err = sum(1 for s in samples[-len(ch) * ch[0]["num_samples"]:] if s["error"] is not None)
+                log.info("call %d/%d done in %.0f s: %d samples so far (%d errors in this call), about $%.2f spent",
+                         ci, len(cs), time.monotonic() - t0, len(samples), n_err, budget.spent)
+    n_err = sum(1 for s in samples if s["error"] is not None)
+    log.info("wrote %d samples (%d with errors) -> %s. Evaluate: scripts/trackA/evaluate.py --samples %s",
+             len(samples), n_err, out / "samples.jsonl", out / "samples.jsonl")
+    if n_err:
+        log.info("%d samples have errors: re-run the same command to retry them", n_err)
     return 0
 
 

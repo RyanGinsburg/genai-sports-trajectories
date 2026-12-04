@@ -152,6 +152,20 @@ request River has accepted keeps running (and is billed) even if waiting for it 
 `river_sample.py` logs the request ids of each call right after submitting. Training
 (`forward_backward`, `optim_step`, `forward`, `save_weights`) worked unchanged on 0.24.0.
 
+**Sampling is resumable** (added 2026-12-03): calls of at most `--chunk-samples` samples
+(default 16), `samples.jsonl` saved after each call, and re-running the same command skips the
+prompts already done. Each call has a fixed `idempotency_key` (from the run name, checkpoint,
+seed, settings and prompt ids), so a re-run after an interruption should re-attach to requests
+River already accepted instead of paying again. That is what the SDK describes; not yet
+confirmed on River. `--call-timeout` (default 900 s) turns a call that never returns into error
+rows, which a re-run retries; `--retry-tag` forces new keys; `--fresh` ignores old samples.
+
+**Inference capacity (seen 2026-12-03):** the smoke run sampled 7 min after training and
+worked. The full delta run's sampling, started 17 min after training, stayed `pending`: the
+Console showed "Worker: None" for the run and Live capacity "Inference · Waiting for worker
+capacity". Nothing was generated or billed for those requests. Before sampling, check Live
+capacity → Inference in the Console.
+
 ```bash
 # once, in the worktree
 .venv/bin/pip install river-client           # docs reference generated from river-client 0.17.1
