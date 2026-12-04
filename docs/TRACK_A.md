@@ -63,7 +63,8 @@ River runs (results under "Runs")
 - [x] 18. Full training, delta @ 0.5 m, mixed (2026-12-03)
 - [x] 19. Full sampling of the delta model: blocked by River inference capacity on 2026-12-03, done 2026-12-04
 - [x] 20. Evaluate the delta model (2026-12-04)
-- [ ] 21. Decide on the nolabel run (est. $31.32) after 20
+- [x] 21. Nolabel run (est. $31.32): dropped, not run (user decision 2026-12-04). The ablation is
+  missing, so no claim is made that delta beats nolabel.
 
 ## Decisions
 
@@ -255,7 +256,9 @@ is used. "Spent" is the scripts' client-side estimate.
 **Spend.** Console Usage for this key, last 30 days as of 2026-12-03 evening: **$21.17**
 (14.4M training tokens, 67.7k completion tokens). Scripts: smoke training $1.38, smoke sampling $0.11 (plus a first sampling
 attempt that crashed on the async API, about $0.04), full training $19.65; on 2026-12-04 a
-one-prompt capacity test about $0.01 and the full sampling about $2.10. Total about $23.3.
+one-prompt capacity test about $0.01 and the full sampling about $2.10. Then on 2026-12-04: swapped-caption test about $0.85, speed
+pilot training $9.30 (2 epochs) + $4.70 (epoch 3), two sampling checks about $0.02, pilot evaluation
+sampling 3 x $1.01. Total about $41.2.
 
 ### Smoke run (run `6e402932-2738-4022-947e-80c400e1f18a`)
 
@@ -371,7 +374,7 @@ Quick capacity check before a long sampling run (one prompt, about $0.01, gives 
   swap test itself sends our token ids, so it does not depend on it.
 - **Limits:** one test match; one model and one representation (delta), so no comparison yet.
 
-### Speed-only caption pilot (2026-12-04/05, run `65da231c-a7ee-469f-a0f2-387566668a69`)
+### Speed-only caption pilot (2026-12-04/05, runs `65da231c-a7ee-469f-a0f2-387566668a69` and `1ac22fcb-ee62-4775-b7f5-8c564b436ef3`)
 
 Design and data: `docs/TRACK_A_CAPTION_PLAN.md` ("Speed-only pilot as built"). 8 s clips, one
 `Tags: speed X.X` line as the only conditioning, 1,260 train examples, resumed from
@@ -380,23 +383,29 @@ Design and data: `docs/TRACK_A_CAPTION_PLAN.md` ("Speed-only pilot as built"). 8
 - **Training:** 316 steps (2 epochs), 13:53-14:35, about $9.30. Val loss (32 val clips per pass)
   1126.9 (step 50), 1126.9 (100), 1118.2 (150), 1112.6 (200), 1110.5 (250), 1106.3 (300), 1106.8 (316).
   Checkpoints `pilot-speed-epoch1(-inf)` after step 158 and `pilot-speed-final(-inf)` after step 316.
+- **Third epoch** (rules fixed before the run: `docs/TRACK_A_CAPTION_PLAN.md`, "Third epoch"): resumed
+  from `pilot-speed-final` with optimizer state, same constant lr 2e-4, `--start-epoch 2`; 158 steps,
+  15:48-16:08, about $4.70. Val loss 1114.9 (step 50), 1110.1 (100), 1110.4 (150), 1113.5 (158),
+  slightly above epoch 2's last value (1106.8). Checkpoint `pilot-speed-e3-final(-inf)`.
 - **Sampling check:** one request on `delta-full-final-inf` returned in 109 s, no errors (about $0.01).
+  Before epoch 3's evaluation, one request on the new `pilot-speed-e3-final-inf` returned in 9 s.
 - **Evaluation sampling:** `river_sample.py --prompts .../pilot_speed_r0p5/eval_prompts.jsonl`
   (120 test-match prompts, 2 samples each, seed 0, temperature 1.0, `--call-timeout 600`), once per
-  checkpoint: 240 samples each, 0 errors, about $1.01 each. Scored by `scripts/trackA/pilot_speed_eval.py`
-  (`samples/pilot-speed-epoch1/`, `samples/pilot-speed-final/`, git-ignored).
+  checkpoint (epoch 3 on 2026-12-04, 16:14-16:16): 240 samples each, 0 errors, about $1.01 each. Scored by `scripts/trackA/pilot_speed_eval.py`
+  (`samples/pilot-speed-epoch1/`, `samples/pilot-speed-final/`, `samples/pilot-speed-epoch3/`, git-ignored).
 
-| | epoch 1 | epoch 2 |
-|---|---|---|
-| fully valid samples (mean validity) | 231 / 240 (0.988) | 227 / 240 (0.980) |
-| as stated: valid samples | 115 | 111 |
-| as stated: Spearman(requested, generated) [95% CI] | +0.08 [-0.09, +0.26] | +0.57 [+0.40, +0.70] |
-| as stated: mean abs(generated - requested) | 0.89 m/s | 0.56 m/s |
-| dose-response: valid samples | 116 | 116 |
-| dose-response: slope [95% CI, bootstrap over clips] | +0.20 [+0.05, +0.35] | +0.48 [+0.38, +0.57] |
-| mean generated speed, requested 1.7 m/s | 3.05 (n 38) | 2.35 (n 39) |
-| mean generated speed, requested 2.4 m/s | 3.17 (n 39) | 2.75 (n 38) |
-| mean generated speed, requested 3.4 m/s | 3.39 (n 39) | 3.17 (n 39) |
+| | epoch 1 | epoch 2 | epoch 3 |
+|---|---|---|---|
+| fully valid samples (mean validity) | 231 / 240 (0.988) | 227 / 240 (0.980) | 235 / 240 (0.994) |
+| as stated: valid samples | 115 | 111 | 115 |
+| as stated: Spearman(requested, generated) [95% CI] | +0.08 [-0.09, +0.26] | +0.57 [+0.40, +0.70] | +0.52 [+0.38, +0.63] |
+| as stated: mean abs(generated - requested) | 0.89 m/s | 0.56 m/s | 0.66 m/s |
+| dose-response: valid samples | 116 | 116 | 120 |
+| dose-response: slope [95% CI, bootstrap over clips] | +0.20 [+0.05, +0.35] | +0.48 [+0.38, +0.57] | +0.90 [+0.76, +1.05] |
+| mean generated speed, requested 1.7 m/s | 3.05 (n 38) | 2.35 (n 39) | 2.38 (n 40) |
+| mean generated speed, requested 2.4 m/s | 3.17 (n 39) | 2.75 (n 38) | 2.90 (n 40) |
+| mean generated speed, requested 3.4 m/s | 3.39 (n 39) | 3.17 (n 39) | 3.91 (n 40) |
+| result (criteria fixed before any run) | fail | partial pass | **pass** |
 
 - **Epoch 1: fail** on both criteria (Spearman CI includes 0; slope 0.20).
 - **Epoch 2: partial pass.** Spearman passes (+0.57, CI above 0, 227 valid samples >= 100); the
@@ -404,6 +413,14 @@ Design and data: `docs/TRACK_A_CAPTION_PLAN.md` ("Speed-only pilot as built"). 8
   The effect is real (both CIs well above 0, mean speed rises in order with the tag) but
   compressed: generated speeds span about half the requested range and sit high at the slow end.
   For comparison, the delta model's caption speed Spearman was +0.04.
+- **Epoch 3: pass** on both criteria: Spearman +0.52 [+0.38, +0.63] on 235 valid samples, slope
+  +0.90 [+0.76, +1.05]. The generated speed now follows the tag over almost the full requested
+  range (2.38 -> 3.91 m/s for 1.7 -> 3.4), but with an upward offset of about +0.5 to +0.7 m/s at
+  every level, so the mean error (0.66 m/s) did not improve on epoch 2. The Spearman CIs of
+  epochs 2 and 3 overlap. Val loss rose slightly during epoch 3.
+- **Scope:** one held-out match (J03WMX), one tag (speed), 60 clips. Per the stop rule fixed before
+  epoch 3, there is no further speed-tag training. Whether to run a full caption retrain built on
+  short tags is a separate decision.
 
 ## River facts used (from docs.river.ai, read 2026-11-29)
 
