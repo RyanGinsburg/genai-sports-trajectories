@@ -143,7 +143,7 @@ Epoch 2 was a partial pass (docs/TRACK_A.md, "Speed-only caption pilot"): Spearm
 - **Remaining River spend:** about $1.02 (check + evaluation) unless we decide on the full
   caption retrain after seeing epoch 3.
 
-## Multi-tag retrain for "back-and-forth" prompts (planned 2026-12-04; not approved, not run)
+## Multi-tag retrain for "back-and-forth" prompts (planned 2026-12-04; approved 2026-12-04: 3 epochs, about $23.2)
 
 Goal: a demo where natural language ("a back-and-forth game", "slow build-up") steers the
 generated clip, using what the speed pilot showed works: short tags measured from the data,
@@ -257,9 +257,11 @@ evaluated, unless decided before the run (about $3.70 each).
 
 **Sampling:** first one request against the new `multitag-final-inf` checkpoint with a 5-minute
 timeout, then 180 prompts / 360 samples: at most $4.64 (every sample to `max_tokens` 6,370),
-expected about $3.68, `--max-usd 5`, about 8 min. The scorer, `scripts/trackA/multitag_eval.py`
-(the pilot's `pilot_speed_eval.py` extended to two tags plus cross-talk), will be written and
-tested offline before the run.
+expected about $3.68, `--max-usd 5`, about 8 min. The scorer is `scripts/trackA/multitag_eval.py`
+(the pilot's scorer extended to two tags plus cross-talk; tie-aware Spearman; every CI resamples
+whole clips). Offline tests with fake models: one that obeys both tags passes both; one that
+returns random clips fails both; one that returns the prompt's own clip passes "as stated" but
+fails dose-response (slope 0); one that obeys speed only passes speed and fails crossings.
 
 **Total if approved: about $23.2** ($19.55 training + about $0.01 check + about $3.68 evaluation;
 at most $24.2).

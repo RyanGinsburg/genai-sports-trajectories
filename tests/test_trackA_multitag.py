@@ -1,4 +1,4 @@
-"""Multi-tag retrain: training file, eval prompts, prompt layer (no network).
+"""Multi-tag retrain: training file, eval prompts, scorer, prompt layer (no network).
 
 Needs the files: .venv/bin/python scripts/trackA/build_multitag.py
 
@@ -9,7 +9,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import random
+import shutil
 import sys
+
+import numpy as np
 
 from common_fixtures import REPO_ROOT, run
 from test_trackA_river_scripts import no_network
@@ -96,5 +100,104 @@ def test_prompt_layer():
     assert "negated: back-and-forth" in interpret("not a back-and-forth game").skipped
 
 
+# ---------------------------------------------------------------- scorer (multitag_eval.py)
+
+_POOL = None
+
+
+def _pool():
+    """Train clips as fake model output (their measured tags are known exactly)."""
+    global _POOL
+    if _POOL is None:
+        _POOL = [{"clip_id": r["clip_id"], "speed": r["speed_measured"], "crossings": r["cross_tag"],
+                  "completion": r["completion"]} for r in _jsonl(D / "caption_train.jsonl")]
+    return _POOL
+
+
+def _fake_samples(mode: str) -> list[dict]:
+    """obey: clips nearest both requested tags; speed_only: nearest speed among 1-crossing clips;
+    ignore_own: the prompt's own test clip; ignore_random: a random train clip, whatever the prompt."""
+    pool = _pool()
+    test = {r["clip_id"]: r for r in _jsonl(D / "caption_test.jsonl")}
+    rng = random.Random(0)
+    out = []
+    for r in _jsonl(D / "eval_prompts.jsonl"):
+        q = r["requested"]
+        if mode == "obey":
+            ranked = sorted(pool, key=lambda c: (abs(c["crossings"] - q["crossings"]), abs(c["speed"] - q["speed"]),
+                                                 c["clip_id"]))
+        elif mode == "speed_only":
+            ranked = sorted((c for c in pool if c["crossings"] == 1),
+                            key=lambda c: (abs(c["speed"] - q["speed"]), c["clip_id"]))
+        for k in range(r["num_samples"]):
+            if mode in ("obey", "speed_only"):
+                text = ranked[k]["completion"]
+            elif mode == "ignore_own":
+                text = test[r["clip_id"]]["completion"]
+            else:
+                text = rng.choice(pool)["completion"]
+            out.append({**{x: v for x, v in r.items() if x != "prompt"}, "sample_index": k, "text": text, "error": None})
+    out[0] = {**out[0], "text": "garbage\n"}                       # an invalid sample is excluded
+    return out
+
+
+def test_scorer_ranks_and_clip_bootstrap():
+    me = _load("multitag_eval")
+    assert list(me.ranks([3, 1, 1, 2])) == [3.0, 0.5, 0.5, 2.0]
+    assert np.isclose(me.spearman([0, 0, 1, 1, 3], [1, 2, 3, 4, 5]), np.corrcoef([0.5, 0.5, 2.5, 2.5, 4], [0, 1, 2, 3, 4])[0, 1])
+    rows = [{"clip_id": f"c{i}", "x": i, "y": 2 * i + (j - 0.5)} for i in range(10) for j in range(2)]
+    seen = []
+
+    def stat(rs):
+        counts = {}
+        for r in rs:
+            counts[r["clip_id"]] = counts.get(r["clip_id"], 0) + 1
+        seen.append(all(c % 2 == 0 for c in counts.values()))          # both samples of a clip, always together
+        return me.slope([r["x"] for r in rs], [r["y"] for r in rs])
+    lo, hi = me.clip_boot(rows, stat, n=200)
+    assert all(seen) and lo <= 2 <= hi
+
+
+def test_scorer_obeys_and_ignores():
+    me = _load("multitag_eval")
+    obey = me.evaluate(me.measure(_fake_samples("obey")))
+    assert obey["n_valid"] == 359 and obey["pass"]
+    for t in ("speed", "crossings"):
+        s = obey["tags"][t]
+        assert s["pass"]["spearman"] and s["pass"]["slope"], (t, s)
+        assert s["asked"]["spearman"] > 0.9 and s["dose"]["slope"] > 0.8 and s["dose"]["ci95"][0] > 0.5
+    lv = obey["tags"]["crossings"]["dose"]["by_level"]
+    assert lv["0"]["mean_generated"] == 0 and lv["3"]["mean_generated"] == 3
+    rnd = me.evaluate(me.measure(_fake_samples("ignore_random")))
+    assert not rnd["pass"]
+    for t in ("speed", "crossings"):
+        s = rnd["tags"][t]
+        assert not s["pass"]["tag"] and not s["pass"]["slope"] and abs(s["asked"]["spearman"]) < 0.3, (t, s)
+    own = me.evaluate(me.measure(_fake_samples("ignore_own")))      # right as stated, but no dose-response
+    assert not own["pass"]
+    for t in ("speed", "crossings"):
+        s = own["tags"][t]
+        assert s["pass"]["spearman"] and abs(s["dose"]["slope"]) < 1e-9 and not s["pass"]["slope"]
+    sp = me.evaluate(me.measure(_fake_samples("speed_only")))       # tags are scored separately
+    assert sp["tags"]["speed"]["pass"]["tag"] and not sp["tags"]["crossings"]["pass"]["tag"] and not sp["pass"]
+
+
+def test_scorer_script_writes_report():
+    me = _load("multitag_eval")
+    tmp = REPO_ROOT / "data/processed/river/samples/_test_multitag_eval"
+    try:
+        tmp.mkdir(parents=True, exist_ok=True)
+        (tmp / "samples.jsonl").write_text("".join(json.dumps(s) + "\n" for s in _fake_samples("obey")))
+        with no_network():
+            assert me.main(["--samples", str(tmp / "samples.jsonl")]) == 0
+        md = (tmp / "multitag_report.md").read_text()
+        assert "## speed" in md and "## crossings" in md and "**Retrain (both tags pass): pass**" in md
+        rep = json.loads((tmp / "multitag_report.json").read_text())
+        assert len(rep["rows"]) == 360
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 if __name__ == "__main__":
-    sys.exit(run([test_training_file, test_eval_prompts, test_prompt_layer]))
+    sys.exit(run([test_training_file, test_eval_prompts, test_scorer_ranks_and_clip_bootstrap,
+                  test_scorer_obeys_and_ignores, test_scorer_script_writes_report, test_prompt_layer]))
