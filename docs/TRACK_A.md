@@ -371,6 +371,40 @@ Quick capacity check before a long sampling run (one prompt, about $0.01, gives 
   swap test itself sends our token ids, so it does not depend on it.
 - **Limits:** one test match; one model and one representation (delta), so no comparison yet.
 
+### Speed-only caption pilot (2026-12-04/05, run `65da231c-a7ee-469f-a0f2-387566668a69`)
+
+Design and data: `docs/TRACK_A_CAPTION_PLAN.md` ("Speed-only pilot as built"). 8 s clips, one
+`Tags: speed X.X` line as the only conditioning, 1,260 train examples, resumed from
+`delta-full-final`, LoRA rank 32, lr 2e-4, batch 8.
+
+- **Training:** 316 steps (2 epochs), 13:53-14:35, about $9.30. Val loss (32 val clips per pass)
+  1126.9 (step 50), 1126.9 (100), 1118.2 (150), 1112.6 (200), 1110.5 (250), 1106.3 (300), 1106.8 (316).
+  Checkpoints `pilot-speed-epoch1(-inf)` after step 158 and `pilot-speed-final(-inf)` after step 316.
+- **Sampling check:** one request on `delta-full-final-inf` returned in 109 s, no errors (about $0.01).
+- **Evaluation sampling:** `river_sample.py --prompts .../pilot_speed_r0p5/eval_prompts.jsonl`
+  (120 test-match prompts, 2 samples each, seed 0, temperature 1.0, `--call-timeout 600`), once per
+  checkpoint: 240 samples each, 0 errors, about $1.01 each. Scored by `scripts/trackA/pilot_speed_eval.py`
+  (`samples/pilot-speed-epoch1/`, `samples/pilot-speed-final/`, git-ignored).
+
+| | epoch 1 | epoch 2 |
+|---|---|---|
+| fully valid samples (mean validity) | 231 / 240 (0.988) | 227 / 240 (0.980) |
+| as stated: valid samples | 115 | 111 |
+| as stated: Spearman(requested, generated) [95% CI] | +0.08 [-0.09, +0.26] | +0.57 [+0.40, +0.70] |
+| as stated: mean abs(generated - requested) | 0.89 m/s | 0.56 m/s |
+| dose-response: valid samples | 116 | 116 |
+| dose-response: slope [95% CI, bootstrap over clips] | +0.20 [+0.05, +0.35] | +0.48 [+0.38, +0.57] |
+| mean generated speed, requested 1.7 m/s | 3.05 (n 38) | 2.35 (n 39) |
+| mean generated speed, requested 2.4 m/s | 3.17 (n 39) | 2.75 (n 38) |
+| mean generated speed, requested 3.4 m/s | 3.39 (n 39) | 3.17 (n 39) |
+
+- **Epoch 1: fail** on both criteria (Spearman CI includes 0; slope 0.20).
+- **Epoch 2: partial pass.** Spearman passes (+0.57, CI above 0, 227 valid samples >= 100); the
+  slope, 0.48 [0.38, 0.57], is just under the 0.5 bar fixed before the run, so it is not a pass.
+  The effect is real (both CIs well above 0, mean speed rises in order with the tag) but
+  compressed: generated speeds span about half the requested range and sit high at the slow end.
+  For comparison, the delta model's caption speed Spearman was +0.04.
+
 ## River facts used (from docs.river.ai, read 2026-11-29)
 
 - SDK `river-client` (`import river_client as river`). Training is a client-side loop
