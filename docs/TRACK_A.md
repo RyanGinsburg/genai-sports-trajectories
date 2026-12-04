@@ -58,6 +58,13 @@ Caption review
 - [x] 15. `scripts/trackA/caption_review.py` → `reports/caption_review.html` (30 spot-check clips, seed 0, current wording); commit d4d96da
 - [x] 16. Review by the user, all 30 clips: 0 wrong, 1 unsure (results under "Captions"); no threshold or training-file change
 
+River runs (results under "Runs")
+- [x] 17. $2 smoke run: training, sampling, evaluation end to end (2026-12-03)
+- [x] 18. Full training, delta @ 0.5 m, mixed (2026-12-03)
+- [ ] 19. Full sampling of the delta model: blocked by River inference capacity (2026-12-03); retry with `--retry-tag 2`
+- [ ] 20. Evaluate the delta model
+- [ ] 21. Decide on the nolabel run (est. $31.32) after 20
+
 ## Decisions
 
 | Date | Decision |
@@ -160,11 +167,9 @@ River already accepted instead of paying again. That is what the SDK describes; 
 confirmed on River. `--call-timeout` (default 900 s) turns a call that never returns into error
 rows, which a re-run retries; `--retry-tag` forces new keys; `--fresh` ignores old samples.
 
-**Inference capacity (seen 2026-12-03):** the smoke run sampled 7 min after training and
-worked. The full delta run's sampling, started 17 min after training, stayed `pending`: the
-Console showed "Worker: None" for the run and Live capacity "Inference · Waiting for worker
-capacity". Nothing was generated or billed for those requests. Before sampling, check Live
-capacity → Inference in the Console.
+**Inference capacity (seen 2026-12-03):** before sampling, check Live capacity → Inference in
+the Console. If it says "Waiting for worker capacity", requests are accepted and then stay
+`pending` with "Worker: None" (details under "Runs").
 
 ```bash
 # once, in the worktree
@@ -239,6 +244,64 @@ Not documented, worked around:
   completion, and `evaluate.py` cuts text at EOS.
 - Whether loss-masked prompt tokens and `model.forward` (validation loss) are billed. The
   estimates assume every token is billed at the training price.
+
+## Runs (2026-12-03)
+
+All numbers from `data/processed/river/runs/*/train.log`, `steps.jsonl` and
+`data/processed/river/eval/smoke/report.md` (git-ignored). The loss is River's reported
+cross-entropy, a sum over tokens (its exact normalisation isn't documented), so only its trend
+is used. "Spent" is the scripts' client-side estimate.
+
+**Spend.** Console Usage for this key, last 30 days as of 2026-12-03 evening: **$21.17**
+(14.4M training tokens, 67.7k completion tokens). Scripts: smoke training $1.38, smoke sampling $0.11 (plus a first sampling
+attempt that crashed on the async API, about $0.04), full training $19.65.
+
+### Smoke run (run `6e402932-2738-4022-947e-80c400e1f18a`)
+
+- Training: 20 steps, batch 8. Mean loss of steps 1-5: 2763, of steps 16-20: 2299. Val loss
+  (same 8 val clips) 2218 at step 10, 2073 at step 20. Checkpoints `smoke-final` (training) and
+  `smoke-final-inf` (inference) saved as `river://` paths.
+- Sampling: 11 prompts (5 continuations, 1 per steering side), collected in about 45 s.
+  `stop_reason`: 5 `stop` (ended at `<|im_end|>`), 6 `length` (ran to `max_tokens`).
+- Evaluation: mean validity 0.892, 5 of 11 fully valid; most errors `delta_no_base` (534).
+  Continuations, all players filled, ADE at 12 s: model 13.59 m, constant velocity 14.94 m,
+  stand-still 9.72 m. Ball ADE: model 38.01 m, CV 31.14 m. Speed p99 14.04 m/s generated vs 6.55
+  real. Steering: only 1 of 6 caption samples usable, so no comparison.
+- Verdict: the pipeline works end to end; quality after 20 steps was not the point.
+
+### Full training, delta @ 0.5 m, mixed (run `150c45b2-361b-4e42-9a42-796255630e26`)
+
+- 291 steps (3 epochs, batch 8, LoRA rank 32, lr 2e-4), 15:53-16:57, $19.65.
+- Mean loss of steps 1-5: 2763, of steps 287-291: 1917.
+- Val loss (32 val clips per pass): 2008 (step 50), 1947 (100), 1905 (150), 1917 (200),
+  1862 (250), 1863 (291). No sign of overfitting; flat over the last ~40 steps.
+- Checkpoints: `delta-full-step100`, `delta-full-step200`, `delta-full-final` (training),
+  `delta-full-final-inf` (inference: `river://150c45b2-361b-4e42-9a42-796255630e26/sampler_weights/delta-full-final-inf`).
+
+### Full sampling: blocked by River inference capacity
+
+- 17:14: 115 continuations in one call (old script). Pending on River, then failed after 7200.1 s
+  with no output. The Mac also slept 17:28-17:32 during the wait. Stopped with Ctrl+C at 18:02.
+- 18:58: resumable script, call 1 of 16 (16 prompts): still `pending`.
+- Console for run `150c45b2…`: "Worker: None" (`unload_model` at 16:57, right after training);
+  Live capacity "Inference · Waiting for worker capacity to become available".
+- 19:23: tried loading `delta-full-final` into a new model (`create_model(checkpoint=...)`,
+  run `99a50c2e-d227-4648-b2f6-76bf6e38af54`) and sampling from its in-memory weights.
+  `create_model` and `load_weights` completed in seconds, but the 16 `sample_from_training`
+  requests stayed pending, "Worker: None". The code for this was not kept.
+- 19:30: one prompt to the smoke checkpoint, which sampled in seconds at 15:48, also stayed
+  pending. So the cause is River's inference capacity, not this model or the request size.
+- No output tokens were generated for any of these requests (Console), so none was billed.
+  Dedicated deployments are not enabled for the team (Console: "Contact River to enable access").
+  Next step: River support (draft with these run and request ids, 2026-12-03).
+- Retry once Inference capacity is back. `--retry-tag 2` makes new requests instead of
+  re-attaching to the timed-out ones:
+
+```bash
+caffeinate -i .venv/bin/python scripts/trackA/river_sample.py \
+    --checkpoint river://150c45b2-361b-4e42-9a42-796255630e26/sampler_weights/delta-full-final-inf \
+    --name delta-full --retry-tag 2 --run --max-usd 4
+```
 
 ## River facts used (from docs.river.ai, read 2026-11-29)
 
