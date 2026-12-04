@@ -142,3 +142,150 @@ Epoch 2 was a partial pass (docs/TRACK_A.md, "Speed-only caption pilot"): Spearm
   fail is written up as it is; the criteria are not changed after seeing the numbers.
 - **Remaining River spend:** about $1.02 (check + evaluation) unless we decide on the full
   caption retrain after seeing epoch 3.
+
+## Multi-tag retrain for "back-and-forth" prompts (planned 2026-12-04; not approved, not run)
+
+Goal: a demo where natural language ("a back-and-forth game", "slow build-up") steers the
+generated clip, using what the speed pilot showed works: short tags measured from the data,
+one compact line before the frames. Built by `scripts/trackA/build_multitag.py` (local, no
+network); tests `tests/test_trackA_multitag.py`.
+
+### Tags (computed from the data, measured the same way on generated clips)
+
+Both are `src/trackA/descriptors.describe` on the positions the completion encodes (the 0.5 m
+grid text parsed back), so tag and evaluation use identical code:
+
+- **speed**: mean player speed (22 players, 0.4 s steps), 0.1 m/s steps. As in the pilot.
+- **crossings**: ball crossings of the halfway line (x = 0) with a ±1 m hysteresis band, an
+  integer. The ball is the main "back-and-forth" signal.
+
+Tag line, right before the frames, speed first as in the pilot:
+
+    Tags: speed 2.4, ball halfway crossings 2
+    Clip, 20 s (50 frames):
+
+**Possession changes: left out.** A generated clip has no possession data, so it can only be
+measured with the positions-only proxy (nearest player within 2 m). On 20 s train clips the
+proxy gives the same count as IDSSE's possession data in only 44% of clips (Spearman 0.74) and
+overcounts (mean 2.64 vs 1.61). Training on the data count would make the tag and the
+evaluation measure disagree; training on the proxy count would teach a noisy quantity that hinges
+on ball-player distances under 2 m, close to the resolution of a 0.5 m grid at 2.5 Hz. The delta
+model did not follow possession changes in its captions (Spearman +0.04), and they correlate with
+speed (+0.43), so they would add little that speed doesn't. The proxy count is still reported on
+generated clips, as a description only.
+
+**Clip length: 20 s, not 8 s.** In 8 s clips the ball crosses halfway 0 times in 64% of train
+clips and 2+ times in only 8%, too little range to steer on. 20 s also matches the delta model.
+
+### Dry-run survey (`build_multitag.py --survey-only`; 2026-12-04)
+
+Grid-parsed positions. Bands: speed by 20 s train tertiles (< 2.2 / 2.2-2.6 / ≥ 2.6 m/s);
+crossings 0 / 1 / 2+; possession changes 0 / 1-2 / 3+.
+
+| clips | split | n | tag | p10 / p50 / p90 | low / medium / high |
+|---|---|---|---|---|---|
+| 20 s | train | 770 | speed | 1.85 / 2.37 / 3.01 | 267 / 258 / 245 |
+| 20 s | train | 770 | crossings | 0 / 1 / 3 | 246 / 271 / 253 |
+| 20 s | train | 770 | possession (data) | 0 / 1 / 4 | 242 / 335 / 193 |
+| 20 s | val | 88 | speed | 2.11 / 2.60 / 3.17 | 15 / 29 / 44 |
+| 20 s | val | 88 | crossings | 0 / 1 / 2 | 25 / 41 / 22 |
+| 20 s | test | 115 | speed | 1.94 / 2.36 / 3.01 | 39 / 46 / 30 |
+| 20 s | test | 115 | crossings | 0 / 1 / 2 | 39 / 48 / 28 |
+| 20 s | test | 115 | possession (data) | 0 / 2 / 4 | 33 / 45 / 37 |
+| 8 s | train | 1260 | speed | 1.69 / 2.37 / 3.35 | 484 / 291 / 485 |
+| 8 s | train | 1260 | crossings | 0 / 0 / 1 | 807 / 352 / 101 |
+| 8 s | test | 359 | crossings | 0 / 0 / 1 | 241 / 96 / 22 |
+
+20 s train crossings in detail: 0: 246, 1: 271, 2: 149, 3: 68, 4: 31, 5: 4, 6: 1 (3+: 104 clips).
+Between tags (20 s train, Spearman): speed-crossings +0.29, speed-possession +0.43,
+crossings-possession +0.18. Speed band x crossings band:
+
+| speed \ crossings | 0 | 1 | 2+ |
+|---|---|---|---|
+| low | 140 | 65 | 62 |
+| medium | 76 | 93 | 89 |
+| high | 30 | 113 | 102 |
+
+Every cell has at least 30 clips, so the two tags can be varied separately. Clips with 3+
+crossings have a median speed of 2.41 m/s (medium): in this data a back-and-forth clip is not
+a fast one. Only 12 train clips have both speed ≥ 3.0 and 3+ crossings. **Verdict: enough
+variety at 20 s for speed (as in the pilot) and for crossings at 0 / 1 / 2+; "3 crossings" sits
+at train p90 (104 clips) and is the thinnest level.**
+
+### Training
+
+- **Data:** `data/processed/river/multitag_r0p5/`, one caption example per 20 s clip: 770 train
+  (stride 10 s, overlapping), 88 val, 115 test (J03WMX, held out). 4,120,607 train tokens, mean
+  5,351 per example (312 prompt, 5,040 completion), 0 tokenizer boundary mismatches. Every tag
+  re-measured from its completion text matches.
+- **Resume from `pilot-speed-e3-final`** (recommended; training checkpoint
+  `river://1ac22fcb-ee62-4775-b7f5-8c564b436ef3/weights/pilot-speed-e3-final`, with optimizer
+  state). It already reads a tag line and follows `speed`, and it descends from the delta model,
+  which learned 20 s clips. Alternatives: `delta-full-final` knows 20 s clips but learned to
+  ignore captions; base would have to learn the text format again (the delta model needed 291
+  steps for that) together with the tags, at the same cost per epoch.
+- **3 epochs** (recommended): 291 steps, batch 8, LoRA rank 32, constant lr 2e-4 (as every
+  Track A run), checkpoints after epochs 1 and 2 and at the end. The pilot needed 3 epochs
+  (474 steps) to pass on one tag; 2 epochs here would be only 194 steps for a new tag.
+- **Cost (river_train.py dry run):** 3 epochs $18.05 training + $1.50 validation (6 passes of 32
+  val clips) = **$19.55**, `--max-usd 21`, about 65 min (the delta model's 291 steps took 64 min).
+  2 epochs: $12.03 + $1.00 = $13.03, about 43 min.
+
+### Evaluation (fixed before any run)
+
+Held-out prompts `multitag_r0p5/eval_prompts.jsonl`, test match J03WMX only, 2 samples per
+prompt, seed 0, temperature 1.0, as in the pilot:
+
+- **asked:** 60 test clips, each with its own two tags (120 samples). Per tag: Spearman
+  (requested, generated) with a 95% bootstrap CI over prompts.
+- **speed_dose:** 20 of those clips × speed 1.9 / 2.4 / 3.0 (20 s train p10 / p50 / p90), crossings
+  kept at the clip's own value (120 samples). OLS slope of generated on requested speed, 95% CI
+  from a bootstrap over clips.
+- **cross_dose:** the same 20 clips × crossings 0 / 1 / 3, speed kept at the clip's own value (120
+  samples). Slope of generated on requested crossings, same CI.
+
+Only fully valid samples (all 50 frames parse) are measured. **Pass criteria, per tag**, the same
+as the pilot: Spearman ≥ 0.3 with CI > 0 on ≥ 100 valid samples (asked + that tag's dose set), and
+slope ≥ 0.5 with CI > 0. The retrain passes if both tags pass; each tag's result is reported
+either way. The demo may claim "back-and-forth" steering only if crossings passes.
+Reported, not criteria: validity, mean error and mean generated value per level, cross-talk (the
+slope of generated speed on requested crossings in cross_dose, and the reverse), and possession
+changes (proxy) per level.
+
+Only the final checkpoint is scored for the pass. The epoch 1 and 2 checkpoints are saved but not
+evaluated, unless decided before the run (about $3.70 each).
+
+**Sampling:** first one request against the new `multitag-final-inf` checkpoint with a 5-minute
+timeout, then 180 prompts / 360 samples: at most $4.64 (every sample to `max_tokens` 6,370),
+expected about $3.68, `--max-usd 5`, about 8 min. The scorer, `scripts/trackA/multitag_eval.py`
+(the pilot's `pilot_speed_eval.py` extended to two tags plus cross-talk), will be written and
+tested offline before the run.
+
+**Total if approved: about $23.2** ($19.55 training + about $0.01 check + about $3.68 evaluation;
+at most $24.2).
+
+### Prompt layer (`src/trackA/prompt_layer.py`, rule-based, no model call)
+
+`interpret(text)` turns a request into tag values, and lists the rules that fired, so the demo
+can show how it read the request. Values are the evaluated dose levels: speed low / medium /
+high = 1.9 / 2.4 / 3.0 m/s, crossings low / medium / high = 0 / 1 / 3. Precedence:
+
+1. explicit numbers: "speed 2.7", "2.7 m/s"; "3 crossings", "crosses halfway 3 times" (clamped
+   to the train range: speed 1.1-4.0, crossings 0-6)
+2. tempo words → speed: fast / quick / high tempo / frantic / pressing → 3.0; slow / calm / quiet
+   / low tempo → 1.9; moderate / medium tempo → 2.4
+3. style phrases: back-and-forth / end-to-end / open game / transitions → crossings 3 (speed stays
+   medium: real 3+ crossing clips have median speed 2.41); slow build-up / patient / keeping the
+   ball → speed 1.9, crossings 0 (76 train clips match); one-sided / camped / pinned back →
+   crossings 0
+4. defaults: speed 2.4, crossings 1 (train medians)
+
+A keyword preceded within two words, in the same clause, by not / no / without / never is
+skipped and reported. Examples: "a back-and-forth game" → speed 2.4, crossings 3;
+"back-and-forth but slow" → 1.9, 3; "end-to-end, fast and frantic" → 3.0, 3; "slow build-up
+from the back" → 1.9, 0; "not a back-and-forth game" → 2.4, 1 (defaults).
+
+### Stop rule
+
+One retrain. Results are reported as they come out, pass or fail, in one table per tag; the
+criteria above are not changed after seeing numbers, and there is no follow-up training run.
