@@ -123,7 +123,7 @@ def main(argv=None) -> int:
     a = parse_args(argv)
     if a.run and a.max_usd is None:
         raise SystemExit("--run needs --max-usd (a hard spend cap in USD)")
-    dd = a.data_dir or RIVER_ROOT / f"{a.format}_r{a.rounding}"
+    dd = (REPO_ROOT / a.data_dir).resolve() if a.data_dir else RIVER_ROOT / f"{a.format}_r{a.rounding}"
     man_path = dd / f"manifest_{a.mode}.json"
     if not man_path.exists():
         raise SystemExit(f"{man_path} missing: run scripts/trackA/build_training_file.py --mode {a.mode} --format {a.format}")

@@ -105,6 +105,25 @@ def build_prompts(fmt: str, rounding: float, in_s: float, per_side: int, seed: i
     return recs
 
 
+def load_prompt_file(path: Path, fmt: str, rounding: float) -> list[dict]:
+    """Prompt records written by another builder; same fields as build_prompts() output."""
+    need = ("id", "kind", "clip_id", "game_id", "dataset", "prompt", "n_expected_frames", "num_samples",
+            "max_tokens", "n_prompt_tokens", "format", "rounding")
+    with path.open(encoding="utf-8") as f:
+        recs = [json.loads(l) for l in f if l.strip()]
+    for r in recs:
+        assert_record_allowed(r)
+        miss = [k for k in need if k not in r]
+        if miss:
+            raise SystemExit(f"{path}: {r.get('id')} lacks {miss}")
+        if r["format"] != fmt or r["rounding"] != rounding or r.get("split") != "test":
+            raise SystemExit(f"{path}: {r['id']} is {r['format']} @ {r['rounding']} / {r.get('split')}, "
+                             f"expected {fmt} @ {rounding} / test")
+    if len({r["id"] for r in recs}) != len(recs):
+        raise SystemExit(f"{path}: duplicate ids")
+    return recs
+
+
 def estimate(recs: list[dict], model: str) -> tuple[int, int, float]:
     pin = sum(r["n_prompt_tokens"] * r["num_samples"] for r in recs)
     pout = sum(r["max_tokens"] * r["num_samples"] for r in recs)
@@ -191,6 +210,9 @@ def parse_args(argv=None):
                     help="samples per River call (<= 128); results are saved after each call")
     ap.add_argument("--call-timeout", type=float, default=900.0,
                     help="seconds to wait for one call before its unfinished samples count as errors (re-run to retry)")
+    ap.add_argument("--prompts", default=None,
+                    help="prebuilt prompt file (e.g. data/processed/river/pilot_speed_r0p5/eval_prompts.jsonl "
+                         "from build_pilot_speed.py) instead of building prompts here")
     ap.add_argument("--fresh", action="store_true", help="ignore an existing samples.jsonl instead of resuming")
     ap.add_argument("--retry-tag", default="",
                     help="change the idempotency keys (only to force River to resample prompts that came back with errors)")
@@ -210,8 +232,13 @@ def main(argv=None) -> int:
             raise SystemExit("--best-of-k must be 3, 4 or 5")
         a.k_continue = a.best_of_k
         a.n_continue = a.n_continue or 20
-    recs = build_prompts(a.format, a.rounding, a.continue_in_s, a.steer_per_side, a.seed,
-                         k_continue=a.k_continue, k_steer=a.k_steer, n_continue=a.n_continue)
+    if a.prompts:
+        if a.fake or a.best_of_k:
+            raise SystemExit("--prompts cannot be combined with --fake or --best-of-k")
+        recs = load_prompt_file(REPO_ROOT / a.prompts, a.format, a.rounding)
+    else:
+        recs = build_prompts(a.format, a.rounding, a.continue_in_s, a.steer_per_side, a.seed,
+                             k_continue=a.k_continue, k_steer=a.k_steer, n_continue=a.n_continue)
     name = a.name or (f"fake-{a.fake}_{a.format}" if a.fake else f"{a.format}_{time.strftime('%Y%m%d-%H%M%S')}")
     out = SAMPLES_ROOT / name
     out.mkdir(parents=True, exist_ok=True)
@@ -222,6 +249,9 @@ def main(argv=None) -> int:
     pin, pout, cost = estimate(todo, a.base_model)
     n_cont = sum(r["kind"] == "continue" for r in recs)
     by_pair = {p: {s: sum(r["pair"] == p and r["side"] == s for r in recs) for s in "AB"} for p in PAIRS}
+    if a.prompts:                         # prebuilt file: count by pair, samples per prompt from the file
+        by_pair = {p: sum(r.get("pair") == p for r in recs) for p in dict.fromkeys(r.get("pair") for r in recs)}
+        a.k_steer = sorted({r["num_samples"] for r in recs})
     cs = chunks(todo, a.chunk_samples)
     print("FAKE MODEL " + a.fake if a.fake else ("RUN" if a.run else "DRY RUN (no network calls)"))
     print(f"prompts   {len(recs)}: continue {n_cont} (x{a.k_continue}), steer {by_pair} (x{a.k_steer}) -> {out.relative_to(REPO_ROOT)}/prompts.jsonl")

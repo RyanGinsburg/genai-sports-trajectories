@@ -1,4 +1,4 @@
-# Track A: caption retrain plan (draft, 2026-12-04, not approved, nothing built)
+# Track A: caption retrain plan (draft, 2026-12-04; full retrain not approved; speed pilot built, not run)
 
 Goal: make captions change what the model generates. On the delta model the caption facts and
 the measured stats of generated clips are uncorrelated (Spearman +0.04 speed, 0.00 midfield
@@ -89,3 +89,26 @@ Stage 2 only starts if speed and at least one of team / zone pass.
 - Optional (about $0.01): one sampling request with `return_prompt_token_ids=True` to confirm
   that River tokenizes the sampling text into the same ids we trained on. This is the only part
   of the prompt check that cannot be done offline.
+
+## Speed-only pilot as built (2026-12-04, option C; not run)
+
+The swapped-caption test (docs/TRACK_A.md, Runs) confirmed the delta model ignores captions.
+Built with `scripts/trackA/build_pilot_speed.py` into `data/processed/river/pilot_speed_r0p5/`
+(git-ignored):
+
+- 8 s clips (`input_s=8, stride_s=8` on every split): train 1,260, val 289, test 359, as counted above.
+- One example per clip, caption mode, prompt = instructions + header + `Tags: speed X.X` +
+  `Clip, 8 s (20 frames):`. **No free-text description**, so speed is the only conditioning signal.
+- The tag is `speed_mean` (src/trackA/descriptors.describe) measured on the positions the
+  completion encodes (0.5 m grid), rounded to 0.1 m/s; generated clips are measured with the same
+  code. Train tags p10/p50/p90 1.7 / 2.4 / 3.4 m/s, 0.9-4.9, 40 distinct values; |tag - measured|
+  <= 0.05 everywhere. Grid vs raw positions: +0.067 m/s on average, Spearman 1.000.
+- Tokens: train 2,923,606 (305 prompt + 2,015 completion per example). 1 epoch = 158 steps:
+  $4.27 training + $0.43 for 4 validation passes = **$4.70** (river_train.py dry run). Same price
+  from base or resumed (loading a checkpoint is not billed).
+- Evaluation prompts (`eval_prompts.jsonl`, test match only): 60 clips with their own tag
+  (as stated) and 20 of them at **1.7 / 2.4 / 3.4 m/s** (dose-response; changed from 1.6 / 2.2 / 2.8
+  because those sat at train p5 / p35 / p70; the new levels are train p10 / p50 / p90), 2 samples each,
+  240 samples, at most $1.27. Scored by `scripts/trackA/pilot_speed_eval.py` against the criteria above.
+- Caveat: total caption exposure (1,260 examples x 1 epoch) is about the same as in the delta
+  run (373 x 3 = 1,119), so a negative pilot is weaker evidence than a positive one.

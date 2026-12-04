@@ -62,9 +62,10 @@ def load_normalized(game_id: str) -> Match:
     return m
 
 
-def clips_from_match(m: Match, split: str | None, preset: str = PRESET) -> list[Clip]:
+def clips_from_match(m: Match, split: str | None, preset: str = PRESET, **overrides) -> list[Clip]:
+    """overrides go to extract_preset (e.g. input_s=8, stride_s=8 for the 8 s caption pilot)."""
     assert_allowed(m.game_id, m.dataset)
-    w = extract_preset(m, preset, split=split)
+    w = extract_preset(m, preset, split=split, **overrides)
     if len(w) and w.xy.shape[2] != 22:
         raise ValueError(f"{m.game_id}: expected 22 slots, got {w.xy.shape[2]}")
     jersey = dict(zip(m.players.player_id, m.players.jersey_number))
