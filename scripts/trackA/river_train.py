@@ -107,6 +107,9 @@ def parse_args(argv=None):
     ap.add_argument("--eval-every", type=int, default=50, help="steps between validation-loss passes (0 = off)")
     ap.add_argument("--eval-examples", type=int, default=32, help="val examples per validation pass")
     ap.add_argument("--save-every", type=int, default=100, help="steps between resumable checkpoints (0 = off)")
+    ap.add_argument("--no-epoch-checkpoints", action="store_true",
+                    help="don't save '<name>-epochN' (training) + '<name>-epochN-inf' (inference) at the end of "
+                         "every epoch but the last (the last one is '-final' / '-final-inf')")
     ap.add_argument("--datum-format", choices=DATUM_FORMATS, default="sft_guide")
     ap.add_argument("--last-position-weight", type=float, choices=(0.0, 1.0), default=1.0,
                     help="weight of the final position (SFT guide code: 1.0; SFT-concepts table: 0)")
@@ -141,6 +144,9 @@ def main(argv=None) -> int:
     if a.max_steps:
         plan = plan[: a.max_steps]
     n_steps = len(plan)
+    # 1-based step numbers that end an epoch other than the last one -> epoch number (1-based)
+    epoch_ends = {} if a.no_epoch_checkpoints else {
+        s: plan[s - 1][0] + 1 for s in range(1, n_steps) if plan[s][0] != plan[s - 1][0]}
     n_evals = sum(1 for s in range(1, n_steps + 1) if s % a.eval_every == 0 or s == n_steps) if a.eval_every else 0
     plan_tokens = sum(train[i]["n_total"] for _, idx in plan for i in idx)
     eval_idx = random.Random(f"{a.seed}|eval").sample(range(len(val)), min(a.eval_examples, len(val)))
@@ -173,6 +179,9 @@ def main(argv=None) -> int:
         print(f"  {n_evals} x model.forward(<{len(eval_idx)} val datums>, loss_fn='cross_entropy')")
     if a.save_every:
         print(f"  {n_steps // a.save_every} x model.save_weights('{name}-stepN', mode='training')")
+    for s_end, e in sorted(epoch_ends.items()):
+        print(f"  after step {s_end} (end of epoch {e}): model.save_weights('{name}-epoch{e}', mode='training'); "
+              f"model.save_weights('{name}-epoch{e}-inf', mode='inference')")
     print(f"  model.save_weights('{name}-final', mode='training'); model.save_weights('{name}-final-inf', mode='inference')")
     if not a.run:
         return 0
@@ -232,6 +241,9 @@ def main(argv=None) -> int:
                          f" val {rec['val_loss']:.4f}" if "val_loss" in rec else "", budget.spent)
                 if a.save_every and s % a.save_every == 0:
                     save(f"step{s}")
+                if s in epoch_ends:
+                    save(f"epoch{epoch_ends[s]}", "training")
+                    save(f"epoch{epoch_ends[s]}-inf", "inference")
             if stopped:
                 log.info("STOPPED: %s", stopped)
             save("final", "training")

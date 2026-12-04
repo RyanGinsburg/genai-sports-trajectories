@@ -112,3 +112,9 @@ Built with `scripts/trackA/build_pilot_speed.py` into `data/processed/river/pilo
   240 samples, at most $1.27. Scored by `scripts/trackA/pilot_speed_eval.py` against the criteria above.
 - Caveat: total caption exposure (1,260 examples x 1 epoch) is about the same as in the delta
   run (373 x 3 = 1,119), so a negative pilot is weaker evidence than a positive one.
+- **Approved 2026-12-04: 2 epochs, resumed from `delta-full-final`.** River_train.py dry run:
+  316 steps, 5,847,212 training tokens = $8.54, 7 validation passes x 74,285 tokens = $0.76,
+  **total $9.30**; `--max-usd 10`. `river_train.py` now saves `pilot-speed-epoch1` (training) and
+  `pilot-speed-epoch1-inf` (inference) after step 158, so epoch 1 and epoch 2 (`-final-inf`) can be
+  sampled and compared on the same eval prompts (each at most $1.27). Time: the delta run took about
+  12 s per step at about 43k tokens per step; pilot steps carry about 18.6k tokens, so roughly 30-65 min.

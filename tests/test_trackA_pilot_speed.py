@@ -11,11 +11,12 @@ import importlib.util
 import json
 import shutil
 import sys
+import types
 
 import numpy as np
 
 from common_fixtures import REPO_ROOT, run
-from test_trackA_river_scripts import no_network
+from test_trackA_river_scripts import SECRET, no_network
 
 D = REPO_ROOT / "data/processed/river/pilot_speed_r0p5"
 
@@ -110,6 +111,83 @@ def test_eval_script_writes_report():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+class _FakeTrainRiver:
+    """Training-side fake: records saves with the step they happened after."""
+
+    def __init__(self):
+        self.saves, self.steps, self.created = [], 0, []
+        river = self
+
+        class LoraConfig:
+            def __init__(self, rank):
+                self.rank = rank
+        self.LoraConfig = LoraConfig
+        res = lambda: types.SimpleNamespace(metrics={"loss": 1.0})  # noqa: E731
+
+        class Model:
+            model_id = "fake"
+
+            def forward_backward(self, batch, loss_fn):
+                river.steps += 1
+                return res()
+
+            def optim_step(self, lr, grad_clip_norm):
+                pass
+
+            def forward(self, batch, loss_fn):
+                return res()
+
+            def save_weights(self, name, mode):
+                river.saves.append((river.steps, name, mode))
+                return types.SimpleNamespace(path=f"river://fake/{mode}/{name}", step=river.steps)
+
+        class Session:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def create_model(self, base_model, lora, checkpoint=None):
+                river.created.append(checkpoint)
+                return Model()
+
+        class Client:
+            def __init__(self, api_key):
+                pass
+
+            def get_capabilities(self):
+                return ["Qwen/Qwen3.5-9B"]
+
+            def session(self, project):
+                return Session()
+
+            def close(self):
+                pass
+        self.Client = Client
+
+
+def test_epoch_checkpoints():
+    rt = _load("river_train")
+    fake = _FakeTrainRiver()
+    rt.import_river = lambda: fake
+    name = "_test_pilot_epochs"
+    ckpt = "river://150c45b2-361b-4e42-9a42-796255630e26/weights/delta-full-final"
+    try:
+        with no_network(SECRET, allow_socketpair=True) as out:
+            assert rt.main(["--mode", "caption", "--data-dir", str(D.relative_to(REPO_ROOT)), "--epochs", "2",
+                            "--run-name", name, "--resume", ckpt, "--no-decode-check", "--save-every", "0",
+                            "--run", "--max-usd", "10"]) == 0
+        assert fake.created == [ckpt] and fake.steps == 316
+        assert fake.saves == [(158, f"{name}-epoch1", "training"), (158, f"{name}-epoch1-inf", "inference"),
+                              (316, f"{name}-final", "training"), (316, f"{name}-final-inf", "inference")]
+        saved = json.loads((REPO_ROOT / "data/processed/river/runs" / name / "checkpoints.json").read_text())
+        assert [c["tag"] for c in saved] == ["epoch1", "epoch1-inf", "final", "final-inf"]
+        assert SECRET not in out.getvalue()
+    finally:
+        shutil.rmtree(REPO_ROOT / "data/processed/river/runs" / name, ignore_errors=True)
+
+
 if __name__ == "__main__":
     sys.exit(run([test_training_file, test_eval_prompts_and_sampling_loader, test_evaluation_detects_steering,
-                  test_eval_script_writes_report]))
+                  test_eval_script_writes_report, test_epoch_checkpoints]))
