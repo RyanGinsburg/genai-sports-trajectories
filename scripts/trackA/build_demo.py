@@ -1,4 +1,4 @@
-"""Build the local Track A demo page from existing samples only (no network, no River calls).
+"""Build the local demo page (GenAI Sports Trajectory Prediction) from existing samples only (no network, no River calls).
 
     .venv/bin/python scripts/trackA/build_demo.py
     open data/processed/demo/index.html
