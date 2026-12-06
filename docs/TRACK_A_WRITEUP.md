@@ -1,6 +1,6 @@
 # Track A write-up: generating soccer trajectories from text with a fine-tuned LLM
 
-Phase 2, Track A, 2026-11-29 to 2026-12-04. Branch `track-a/river`. Full log, commands and every
+Phase 2, Track A, 2026-11-29 to 2026-12-06. Branch `track-a/river`. Full log, commands and every
 number with its source: `docs/TRACK_A.md`. Caption retrain and pilot design:
 `docs/TRACK_A_CAPTION_PLAN.md`.
 
@@ -67,6 +67,31 @@ It runs about 0.5–0.7 m/s fast at every level, so the mean error (0.66 m/s) is
 epoch 2 (0.56 m/s). The rule fixed beforehand was to stop speed-tag training after epoch 3
 whatever the result.
 
+**5. A second tag, ball halfway-line crossings, did not steer the model.** To support prompts such as
+"a back-and-forth game", the pilot model was retrained (3 epochs, $19.55) on 20 s clips with two
+tags, `Tags: speed X.X, ball halfway crossings N`, and evaluated on 60 test-match clips with
+criteria fixed before the run (same as the pilot, per tag; both tags had to pass).
+
+| | speed | crossings |
+|---|---|---|
+| Spearman(requested, generated) [95% CI] | +0.36 [+0.16, +0.53] | −0.06 [−0.25, +0.14] |
+| dose-response slope [95% CI] | +0.55 [+0.40, +0.70] | −0.06 [−0.19, +0.06] |
+| mean generated value at low / medium / high request | 1.94 / 2.26 / 2.54 m/s (asked 1.9 / 2.4 / 3.0) | 0.89 / 0.73 / 0.69 (asked 0 / 1 / 3) |
+| result | pass | **fail** |
+
+Speed still steers on its own (it passes both criteria), with a smaller slope than in the pilot
+(+0.55 vs +0.90). That comparison is not like for like: the pilot used 8 s clips, 1,260 train
+examples and 474 steps from the delta model, while the multi-tag model used 20 s clips, 770 train
+examples and 291 more steps on top of the pilot, with different requested levels (1.7 / 2.4 / 3.4 vs
+1.9 / 2.4 / 3.0 m/s) and different test clips. The difference is confounded by clip length, example
+count and amount of training, so it should not be read as the second tag "diluting" the speed tag;
+that was not tested. Crossings had no effect: the model generates the real base rate (about one
+crossing per 20 s) whatever is requested, and it does not even separate 0 from 1 crossing, though
+both levels have about 250 training clips. Validation loss rose throughout the run. So "back-and-
+forth" prompts are not steerable with this model. The retrain as a whole fails only because the rule
+fixed before the run required both tags to pass. The stop rule fixed beforehand allowed one retrain
+and no follow-up run.
+
 ## What this does and does not show
 
 - **Shows:** a 9B LLM fine-tuned on text-encoded tracking data produces physically plausible
@@ -75,20 +100,23 @@ whatever the result.
 - **Does not show:**
   - **Delta vs no-label format.** The planned ablation (same data written as plain coordinates,
     est. $31) was **not run**. No claim is made that the delta format is better or worse.
-  - **Steering by richer descriptions.** Only speed was tested. Whether several short tags
-    (possession changes, pressure, field position) can be learned together is untested.
-  - **Generality.** One test match, 60 clips for the pilot; sampling at temperature 1.0 only.
+  - **Steering by richer descriptions.** Speed is the only tag shown to work. A second tag
+    (ball halfway crossings) was trained and failed; possession changes, pressure and field
+    position were not tried as tags. Why crossings failed (a rare event in the text, overfitting,
+    or something else) was not tested.
+  - **Generality.** One test match, 60 clips per tag evaluation; sampling at temperature 1.0 only.
 - The continuation results do not beat a stand-still baseline at 12 s; a stronger baseline set
   (e.g. Track B's local models) would be the fair comparison.
 
 ## Cost
 
-About $41.2 on River in total (client-side estimates; the Console showed slightly less for the
+About $64.4 on River in total (client-side estimates; the Console showed slightly less for the
 same period): delta model $19.65, smoke run and delta-model sampling about $3.6, caption test $0.85, speed
-pilot training $14.00 (3 epochs), pilot evaluation $3.03, capacity checks about $0.03.
+pilot training $14.00 (3 epochs), pilot evaluation $3.03, multi-tag retrain $19.55, multi-tag
+evaluation $3.67, capacity checks about $0.04.
 
 ## Possible next step (not decided)
 
-A full caption retrain built on several short tags, using what the pilot showed (about $20).
-River sampling capacity was unreliable (down for about 18 hours on 2026-12-03), so any further
-run should start with the one-request capacity check.
+None is planned. The multi-tag retrain was the one allowed follow-up. River capacity was unreliable
+(sampling down for about 18 hours on 2026-12-03; a 7-minute wait for a training worker on
+2026-12-06), so any further run should start with the one-request capacity check.

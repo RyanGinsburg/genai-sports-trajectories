@@ -143,7 +143,7 @@ Epoch 2 was a partial pass (docs/TRACK_A.md, "Speed-only caption pilot"): Spearm
 - **Remaining River spend:** about $1.02 (check + evaluation) unless we decide on the full
   caption retrain after seeing epoch 3.
 
-## Multi-tag retrain for "back-and-forth" prompts (planned 2026-12-04; approved 2026-12-04: 3 epochs, about $23.2)
+## Multi-tag retrain for "back-and-forth" prompts (planned 2026-12-04; approved 2026-12-04: 3 epochs, about $23.2; run 2026-12-06: speed pass, crossings fail, retrain fail, see docs/TRACK_A.md)
 
 Goal: a demo where natural language ("a back-and-forth game", "slow build-up") steers the
 generated clip, using what the speed pilot showed works: short tags measured from the data,
@@ -291,3 +291,8 @@ from the back" → 1.9, 0; "not a back-and-forth game" → 2.4, 1 (defaults).
 
 One retrain. Results are reported as they come out, pass or fail, in one table per tag; the
 criteria above are not changed after seeing numbers, and there is no follow-up training run.
+
+**Outcome (2026-12-06):** speed passed (Spearman +0.36 [+0.16, +0.53], slope +0.55 [+0.40, +0.70]),
+crossings failed (Spearman -0.06 [-0.25, +0.14], slope -0.06 [-0.19, +0.06]); the retrain fails.
+Full results: `docs/TRACK_A.md`, "Multi-tag retrain". The prompt layer's crossings mapping
+therefore has no measured effect on the generated clip.
