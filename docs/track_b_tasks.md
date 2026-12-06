@@ -27,9 +27,12 @@
 - [x] B1 tables regenerated with the speed filter; re-checked against runs/logs/b1_stdout.txt
 
 ## Gate B2: models and timing
-- [ ] Worktree .venv with pinned torch; MPS check
-- [ ] src/trackB models; tests: shapes, parity ≤ 5%, tiny overfit per branch
-- [ ] Timing on MPS; hours for P1 (12 LR-grid + 128 main = 140 trainings); decide P2 / P3 with the user
+- [x] Worktree .venv (Python 3.14.8) with torch 2.15.0 pinned in requirements-trackB.txt; MPS available and built
+- [x] src/trackB/families.py, model.py, train.py; tests/test_trackB_model.py (shapes, parity, shared backbone, decode of targets, masked inputs hidden): 5 pass
+- [x] nn.MultiheadAttention replaced by an equivalent fused-QKV + SDPA module (same parameters; ~3x faster on MPS)
+- [x] Precision option "bf16-backbone" (embeddings, trunk, heads stay fp32: bf16 would quantize scaled coordinates to ~0.2 m)
+- [ ] Tiny overfit, all 7 families (tests/test_trackB_overfit.py)
+- [ ] Timing on MPS; hours for P1 (12 LR-grid + 128 main = 140 trainings); propose reductions; decide P2 / P3 with the user
 - [ ] Re-check every number against script output
 - [ ] STOP
 
