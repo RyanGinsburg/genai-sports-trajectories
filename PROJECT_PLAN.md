@@ -110,5 +110,5 @@ model training (Track B), and preparing training files for hosted fine-tuning
 ## Working conventions
 
 - Code is organized by dataset under `datasets/`. Shared code should only be added when two datasets genuinely need it. Phase 2 code shared by both tracks lives in `src/common/`.
-- Raw and generated data never go into Git (`data/standardized/` stays as committed in `10c38e4`; no new data commits).
+- Raw and generated data never go into Git (`data/standardized/` stays as committed in `ec1b4c4`, IDSSE only in this public repo; no new data commits).
 - Use task branches, merged into `main`.

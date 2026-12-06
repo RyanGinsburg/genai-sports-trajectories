@@ -91,5 +91,26 @@ it. Scripts can be run from any directory, for example:
 Raw PFF files that were accidentally committed early on were removed from the
 whole Git history on 2026-10-30. That rewrite changed every commit hash, so
 clones made before then must be deleted and re-cloned. Never commit raw or cached
-data. `data/standardized/` is committed on purpose; keep the repo private (see
-[data/README.md](data/README.md)).
+data. `data/standardized/` is committed on purpose (IDSSE only; see "Data and
+licences" below).
+
+On 2026-12-06 this public repository was created from the project's private
+repository with the Metrica and WCSF Groningen standardized outputs removed from
+the whole history, so commit IDs differ from the private copy.
+
+### Data and licences
+
+- **IDSSE** (7 matches, included in `data/standardized/idsse/`): official DFL
+  tracking data, licensed under CC BY 4.0. Please cite Bassek, Rein, Weber &
+  Memmert (2025), "An integrated dataset of spatiotemporal and event data in elite
+  soccer", *Scientific Data*, https://doi.org/10.1038/s41597-025-04505-y; data on
+  figshare, https://doi.org/10.6084/m9.figshare.28196177.
+- **Metrica** (3 matches) and **WCSF Groningen** (1 match): **not included.**
+  Metrica states no licence, and WCSF Groningen is treated as internal use only, so
+  neither may be redistributed here. The converters and notes are included:
+  download the originals as described in
+  [docs/datasets/metrica.md](docs/datasets/metrica.md) and
+  [docs/datasets/wcsf_groningen.md](docs/datasets/wcsf_groningen.md), then run
+  `src/converters/<dataset>.py` locally. Never commit their output.
+- Results and documents in this repo that mention "11 matches" were produced
+  with all three datasets converted locally.

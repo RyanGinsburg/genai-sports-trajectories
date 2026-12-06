@@ -14,7 +14,7 @@ git config core.hooksPath .githooks        # turn on the pre-commit data guard
 `scripts/check_no_data.py` on every commit. It blocks:
 
 - anything added, changed or deleted under `data/` (`data/standardized/` stays as
-  committed in `10c38e4`; no new data commits)
+  committed in `ec1b4c4`, IDSSE only in this public repo; no new data commits)
 - any `.parquet` or `.csv` over 1 MB
 - any file over 5 MB
 

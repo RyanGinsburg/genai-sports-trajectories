@@ -46,7 +46,7 @@ Gate 2: captions and training file
 - **STOP: Gate 2**
 
 Gate 3: River scripts (dry run) and evaluation
-- [x] 9b. Gate 2 follow-ups: mixed default; "back and forth" wording; caption/mixed files rebuilt; commit 6749f9c
+- [x] 9b. Gate 2 follow-ups: mixed default; "back and forth" wording; caption/mixed files rebuilt; commit b7dad24
 - [x] 10. `scripts/trackA/river_train.py` (dry run default; `--run --max-usd`)
 - [x] 11. `scripts/trackA/river_sample.py` (dry run default; `--fake gt|cv` offline)
 - [x] 12. `scripts/trackA/evaluate.py` + fake models (ground truth, constant velocity)
@@ -55,7 +55,7 @@ Gate 3: River scripts (dry run) and evaluation
 - **STOP: Gate 3**
 
 Caption review
-- [x] 15. `scripts/trackA/caption_review.py` → `reports/caption_review.html` (30 spot-check clips, seed 0, current wording); commit d4d96da
+- [x] 15. `scripts/trackA/caption_review.py` → `reports/caption_review.html` (30 spot-check clips, seed 0, current wording); commit cd497fd
 - [x] 16. Review by the user, all 30 clips: 0 wrong, 1 unsure (results under "Captions"); no threshold or training-file change
 
 River runs (results under "Runs")
