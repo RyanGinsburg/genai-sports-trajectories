@@ -89,6 +89,19 @@ def test_quality_flag_preserved_idsse_5hz():
     assert len(r.ball) == (frame_index(m.ball.timestamp, 25) % 5 == 0).sum()
 
 
+def test_null_quality_flag_metrica():
+    """Metrica has quality_flag null on every row (string dtype): no flag, not a crash."""
+    from src.common.resample import best_phase
+    from src.common.windows import count_preset
+    m = load_match("metrica_sample_game_1", tracking_columns=["quality_flag"])
+    assert m.tracking.quality_flag.isna().all()
+    share = measured_share_by_phase(m, 5.0)
+    assert all(v == 0.0 for by_ph in share.values() for v in by_ph.values()), share
+    assert best_phase(m, 5.0) == {} and best_phase(m, 2.5) == {}
+    assert count_preset(m, "pred_7s_5hz", split="test").usable == 343      # phase "auto" works
+
+
 if __name__ == "__main__":
     sys.exit(run([test_exact_strides, test_non_exact_raises, test_synthetic_rows_and_phase,
-                  test_quality_flag_preserved_wcsf, test_best_phase_wcsf_windows, test_quality_flag_preserved_idsse_5hz]))
+                  test_quality_flag_preserved_wcsf, test_best_phase_wcsf_windows, test_quality_flag_preserved_idsse_5hz,
+                  test_null_quality_flag_metrica]))
