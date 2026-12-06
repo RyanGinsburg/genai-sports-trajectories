@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GenAI Sports Trajectory Prediction: text-to-trajectory demo (IDSSE, held-out match)</title>
+<!-- Demo page TEMPLATE (GenAI Sports Trajectory Prediction; built in Phase 2, Track A) (code only, no data). scripts/trackA/build_demo.py fills in the data
+     placeholder below and writes data/processed/demo/index.html (git-ignored, it embeds IDSSE tracking
+     data). Self-contained: system fonts only, no CDN, no network. Pitch drawing follows viewer/index.html. -->
+<style>
+  :root {
+    /* palette: neutrals + one accent; team colours (Okabe-Ito blue / vermillion, darkened to 3.5:1 on the pitch) are used only on the pitch */
+    --bg: #f6f6f3;
+    --ink: #1b1b1a;
+    --ink-2: #45453f;
+    --ink-3: #5f5f58;
+    --rule: #d6d6ce;
+    --rule-strong: #8c8c84;
+    --tint: #ebebe3;
+    --accent: #0b6b5e;
+    --pitch: #dbe3d5;
+    --pitch-line: #fbfbf8;
+    --home: #0072b2;
+    --away: #c45200;
+    --ball: #ffffff;
+    --ball-edge: #1b1b1a;
+    /* spacing scale */
+    --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 48px;
+    /* type */
+    --f-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --f-serif: Charter, "Bitstream Charter", "Iowan Old Style", "Sitka Text", Cambria, Georgia, serif;
+    --f-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --t-xs: 12px; --t-sm: 14px; --t-md: 17px; --t-lg: 22px; --t-xl: 30px;
+    --measure: 65ch;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: var(--t-md)/1.6 var(--f-serif);
+         font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 1100px; margin: 0; padding: 0 var(--s5); }
+  @media (max-width: 1100px) { .wrap { padding: 0 var(--s4); } }
+
+  /* type roles */
+  .kicker { font: 600 var(--t-xs)/1.4 var(--f-sans); letter-spacing: .09em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 var(--s2); }
+  h1 { font: 700 var(--t-xl)/1.2 var(--f-sans); letter-spacing: -.01em; margin: 0 0 var(--s3); max-width: 42ch; }
+  h2 { font: 700 var(--t-lg)/1.25 var(--f-sans); margin: 0 0 var(--s2); }
+  p { margin: 0 0 var(--s3); }
+  .lead, .deck { max-width: var(--measure); }
+  .lead { color: var(--ink-2); margin-bottom: var(--s4); }
+  .deck { color: var(--ink-2); }
+  .mono, code { font-family: var(--f-mono); font-size: .86em; }
+  .small { font: var(--t-sm)/1.55 var(--f-sans); color: var(--ink-2); }
+  .meta { font: var(--t-xs)/1.5 var(--f-sans); color: var(--ink-3); max-width: var(--measure); }
+  .label { font: 600 var(--t-xs)/1.4 var(--f-sans); letter-spacing: .08em; text-transform: uppercase; }
+  .verdict { font: 600 var(--t-xs)/1 var(--f-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink);
+             border-bottom: 1px solid currentColor; }
+
+  /* masthead */
+  header.masthead { padding: var(--s5) 0 var(--s4); border-bottom: 1px solid var(--ink); }
+  .key { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; font: var(--t-xs)/1.4 var(--f-sans); color: var(--ink-2);
+         padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
+  .key .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: var(--s1); }
+
+  /* sections */
+  section.sec { padding: var(--s5) 0; border-bottom: 1px solid var(--rule); }
+  section.sec:last-of-type { border-bottom: 0; }
+
+  /* figures */
+  .panels { display: grid; gap: var(--s4) var(--s3); grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); }
+  .panels.four { --cols: 4; }
+  @media (max-width: 900px) { .panels.four { --cols: 2; } }
+  @media (max-width: 600px) { .panels, .panels.four { --cols: 1; } }
+  figure.panel { margin: 0; border-top: 2px solid var(--ink); padding-top: var(--s2); }
+  figure.panel.hl { border-top-color: var(--accent); }
+  figure.panel.hl .cap-title { color: var(--accent); }
+  .cap { display: flex; flex-direction: column-reverse; gap: 2px; margin-bottom: var(--s2); }
+  .cap-title { font: 600 var(--t-sm)/1.3 var(--f-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cap-kind { font: 600 11px/1.3 var(--f-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
+  .cap-kind.gen { color: var(--accent); }
+  canvas { display: block; width: 100%; aspect-ratio: 110 / 73; background: var(--pitch); }
+  .measure { font: var(--t-xs)/1.4 var(--f-sans); color: var(--ink-3); margin-top: var(--s2); display: flex; justify-content: space-between; gap: var(--s2); }
+  .measure .mono { font-size: var(--t-sm); color: var(--ink); }
+  .figcap { font: var(--t-sm)/1.55 var(--f-sans); color: var(--ink-2); max-width: var(--measure); margin: var(--s3) 0 0; }
+
+  /* player */
+  .player { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s2) var(--s3); margin-top: var(--s3);
+            font: var(--t-sm)/1.4 var(--f-sans); color: var(--ink-2); }
+  .timeline { position: relative; flex: 1 1 320px; height: 36px; }
+  .timeline input[type=range] { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 22px; margin: 0;
+                                -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; }
+  .timeline input[type=range]::-webkit-slider-runnable-track { height: 22px; background: transparent; }
+  .timeline input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: 5px;
+                                border-radius: 50%; background: var(--ink); border: 2px solid var(--bg); }
+  .timeline input[type=range]::-moz-range-track { height: 22px; background: transparent; }
+  .timeline input[type=range]::-moz-range-thumb { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); border: 2px solid var(--bg); }
+  .tl-track, .tl-gen { position: absolute; bottom: 10px; height: 2px; }
+  .tl-track { left: 6px; right: 6px; background: var(--rule-strong); }
+  .tl-gen { right: 6px; background: var(--accent); }
+  .tl-mark { position: absolute; bottom: 6px; width: 1px; height: 18px; background: var(--accent); }
+  .tl-mark span { position: absolute; left: 4px; top: -6px; font: 600 11px/1 var(--f-sans); letter-spacing: .08em; text-transform: uppercase;
+                  color: var(--accent); white-space: nowrap; }
+  .time { font-family: var(--f-mono); font-size: var(--t-xs); color: var(--ink); min-width: 30ch; padding-bottom: 3px; }
+  .opt { display: inline-flex; gap: var(--s1); align-items: center; padding-bottom: 2px; }
+  .keys { font: var(--t-xs)/1.4 var(--f-sans); color: var(--ink-3); margin-top: var(--s2); }
+  kbd { font: 11px/1 var(--f-mono); border: 1px solid var(--rule-strong); border-bottom-width: 2px; border-radius: 2px; padding: 1px 4px; color: var(--ink-2); }
+
+  /* controls */
+  button, select, input[type=text] { font: var(--t-sm)/1.2 var(--f-sans); color: var(--ink); border-radius: 2px; }
+  button { padding: var(--s2) var(--s3); border: 1px solid var(--ink); background: transparent; cursor: pointer; }
+  button.pp { background: var(--ink); color: var(--bg); min-width: 76px; font-weight: 600; }
+  button:hover { background: var(--tint); }
+  button.pp:hover { background: var(--ink-2); }
+  select { padding: var(--s1) var(--s2); border: 1px solid var(--rule-strong); background: var(--bg); }
+  input[type=checkbox] { accent-color: var(--ink); margin: 0; }
+  input[type=text] { flex: 1 1 320px; padding: var(--s2) 12px; border: 1px solid var(--rule-strong); background: #fff; }
+  :focus { outline: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .timeline input[type=range]:focus-visible { outline-offset: 0; }
+
+  /* tables */
+  table { border-collapse: collapse; margin: var(--s3) 0; font: var(--t-sm)/1.4 var(--f-sans); font-variant-numeric: tabular-nums; }
+  caption { caption-side: top; text-align: left; font: 600 var(--t-xs)/1.4 var(--f-sans); letter-spacing: .08em; text-transform: uppercase;
+            color: var(--ink-3); padding-bottom: var(--s2); }
+  thead th { font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--ink); padding: var(--s1) var(--s3) var(--s2); vertical-align: bottom; }
+  tbody td, tbody th { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--rule); }
+  tbody tr:last-child td, tbody tr:last-child th { border-bottom: 1px solid var(--ink); }
+  th { text-align: left; font-weight: 400; }
+  td, thead th.num { text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { padding-left: 0; }
+  tr.here td, tr.here th { background: var(--tint); }
+  tr.here th:first-child { box-shadow: inset 2px 0 0 var(--accent); padding-left: var(--s2); }
+  td b { font-weight: 700; }
+  .tbl-wrap { overflow-x: auto; }
+
+  /* annotated notes: thin left rule, no boxes */
+  .note { border-left: 2px solid var(--rule-strong); padding: 0 0 0 var(--s3); margin: var(--s4) 0; }
+  .note > p, .note > ul { max-width: var(--measure); }
+  .note-h { font: 600 var(--t-xs)/1.4 var(--f-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 var(--s2); }
+  .note ul { margin: var(--s2) 0 0; padding-left: var(--s4); }
+  .note li { margin-bottom: var(--s1); }
+  .note p:not(.note-h):not(.meta), .note li { font: var(--t-sm)/1.6 var(--f-sans); color: var(--ink); }
+  .note p.small { color: var(--ink-2); }
+
+  /* tempo box */
+  .ask { margin-top: var(--s5); max-width: 760px; }
+  .ask-row { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
+  #askOut { margin-top: var(--s3); font: var(--t-sm)/1.6 var(--f-sans); color: var(--ink-2); max-width: var(--measure);
+            border-left: 2px solid var(--accent); padding-left: var(--s3); }
+  #askOut:empty { display: none; }
+
+  footer.attrib { padding: var(--s4) 0 var(--s5); border-top: 1px solid var(--ink); font: var(--t-xs)/1.6 var(--f-sans); color: var(--ink-2); }
+  footer.attrib p { max-width: 90ch; margin: 0 0 var(--s2); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="masthead">
+  <p class="kicker">GenAI Sports Trajectory Prediction · research demo</p>
+  <h1>Text-to-trajectory with a fine-tuned LLM</h1>
+  <p class="deck">Qwen3.5-9B + LoRA, trained on IDSSE tracking data written as text. Everything below is from the
+    held-out test match <code id="matchId"></code>, never seen in training. Pre-generated samples
+    only: nothing on this page calls a model.</p>
+</header>
+<div class="key" aria-label="Key to the pitch drawings">
+  <span class="label" style="color:var(--ink-3)">Key</span>
+  <span><span class="sw" style="background:var(--home)"></span>home (attacks →)</span>
+  <span><span class="sw" style="background:var(--away)"></span>away</span>
+  <span><span class="sw" style="background:var(--ball);border:1.5px solid var(--ball-edge)"></span>ball</span>
+  <span>thick outline = goalkeeper slot</span>
+  <span>lines = last 2 s</span>
+</div>
+
+<main>
+<section class="sec" id="secCont" aria-labelledby="h-cont">
+  <p class="kicker">1 · Continue mode</p>
+  <h2 id="h-cont">Continue a real play</h2>
+  <p class="lead" id="contLead"></p>
+  <div class="panels" id="contPanels"></div>
+  <div id="contCtl"></div>
+  <p class="figcap" id="contIntro"></p>
+  <div class="note">
+    <p class="note-h">Honest caveats</p>
+    <p class="small" style="margin:0">(all <span id="contN"></span> continuation samples of the test match; player
+      ADE / FDE in metres, lower is better):</p>
+    <div class="tbl-wrap" id="contTable"></div>
+    <ul class="caveats">
+      <li>The model beats constant velocity at 8 and 12 s, and clearly for the ball (ball ADE over 12 s: <span id="ballAde"></span>).</li>
+      <li>Simply standing still beats every method at 12 s, the model included (and has the lowest FDE from 8 s on).</li>
+      <li>Constant velocity is better than the model at 2 s.</li>
+      <li>One held-out match (one test match, one team pairing); sampled at temperature 1.0, one sample per clip.</li>
+    </ul>
+  </div>
+  <p class="meta" id="contRule"></p>
+</section>
+
+<section class="sec" id="secSpeed" aria-labelledby="h-speed">
+  <p class="kicker">2 · Speed steering</p>
+  <h2 id="h-speed">Steer the tempo with a tag</h2>
+  <p class="lead">Three clips generated from one prompt in which only the requested speed changes, beside the real clip.</p>
+  <div class="panels four" id="speedPanels"></div>
+  <div id="speedCtl"></div>
+  <p class="figcap" id="speedIntro"></p>
+  <div class="note" id="speedNote"></div>
+  <div class="ask">
+    <label for="ask" class="note-h" style="display:block">Try a tempo word</label>
+    <p class="small" style="margin:0">Maps only tempo words to the speed tag, with the rules of
+      <code>src/trackA/prompt_layer.py</code>; it highlights the pre-generated panel for that speed, no model is called.</p>
+    <div class="ask-row">
+      <input type="text" id="ask" placeholder="e.g. a slow game · a fast, frantic match · a back-and-forth game" autocomplete="off">
+      <button id="askBtn" type="button">Read it</button>
+    </div>
+    <div id="askOut" aria-live="polite"></div>
+  </div>
+  <p class="meta" id="speedRule" style="margin-top:var(--s4)"></p>
+</section>
+
+<section class="sec" id="secCross" aria-labelledby="h-cross">
+  <p class="kicker">3 · Limits</p>
+  <h2 id="h-cross">What doesn't work yet: "back-and-forth"</h2>
+  <p class="lead">A second tag, ball halfway-line crossings, had no measurable effect on the generated clips.</p>
+  <div class="note">
+    <p id="crossIntro"></p>
+    <div class="tbl-wrap" id="crossTable"></div>
+    <p class="small" id="crossCounts"></p>
+    <p class="small" style="margin:0">Possible reasons (not tested): a halfway crossing shows up in a single ball line out of 50
+      frames, while speed is visible in every player line; validation loss rose throughout the multi-tag run. Too few
+      examples alone doesn't explain it: the model does not separate 0 from 1 crossing either, though each has about 250
+      training clips.</p>
+  </div>
+</section>
+</main>
+
+<footer class="attrib">
+  <p><strong>Data:</strong> IDSSE dataset, official DFL tracking data, licensed under CC BY 4.0. Bassek, Rein, Weber &amp; Memmert (2025),
+  "An integrated dataset of spatiotemporal and event data in elite soccer", <em>Scientific Data</em>,
+  doi:10.1038/s41597-025-04505-y; data on figshare, doi:10.6084/m9.figshare.28196177. Real positions on this page are
+  normalized (home attacks to the right) and resampled to 2.5 Hz; generated clips are model output on a 0.5 m grid, not DFL data.</p>
+  <p>Built by <code>scripts/trackA/build_demo.py</code> from existing samples; numbers from
+  <code>docs/TRACK_A.md</code> and the evaluation reports. IDSSE data only. This page embeds tracking data:
+  keep it local, do not share or upload.</p>
+</footer>
+</div>
+
+<script>
+"use strict";
+const DEMO = /*__DEMO_DATA__*/null;
+const $ = (id) => document.getElementById(id);
+const fmt = (x, d = 2, sign = false) => x == null ? "n/a" : (sign && x >= 0 ? "+" : "") + x.toFixed(d).replace("-", "−");
+const ci = (c) => c && c[0] != null ? `[${fmt(c[0], 2, true)}, ${fmt(c[1], 2, true)}]` : "";
+const withCi = (m, c, d = 2) => `${fmt(m, d)} [${fmt(c[0], d)}, ${fmt(c[1], d)}]`;
+const el = (tag, attrs = {}, html = "") => { const e = document.createElement(tag); Object.assign(e, attrs); if (html) e.innerHTML = html; return e; };
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const COL = {};
+for (const k of ["pitch", "pitch-line", "home", "away", "ball", "ball-edge", "ink", "ink-3", "accent"]) COL[k] = css("--" + k);
+const SANS = css("--f-sans");
+
+// ------------------------------------------------------------------ pitch drawing
+function point(fr, k) { return k === "b" ? fr.b : fr.p[k]; }
+function interp(c, pos, k) {
+  pos = Math.max(0, pos);
+  const i = Math.min(Math.floor(pos), c.frames.length - 1), f = pos - i;
+  const a = point(c.frames[i], k);
+  if (f === 0 || i + 1 >= c.frames.length) return a;
+  const b = point(c.frames[i + 1], k);
+  if (!a || !b) return a;
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
+function rgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+}
+function drawClip(cv, c, pos, opts) {
+  const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth, ch = cv.clientHeight;
+  if (!cw || !ch) return;
+  if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) {
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+  }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const L = c.pitch.length, W = c.pitch.width, pad = 2.5;
+  const sc = Math.min(cw / (L + 2 * pad), ch / (W + 2 * pad));
+  const X = (x) => cw / 2 + x * sc, Y = (y) => ch / 2 - y * sc;
+  const hl = L / 2, hw = W / 2;
+  ctx.fillStyle = COL.pitch; ctx.fillRect(0, 0, cw, ch);
+  // markings (IFAB dimensions, metres)
+  ctx.strokeStyle = COL["pitch-line"]; ctx.fillStyle = COL["pitch-line"]; ctx.lineWidth = 1;
+  const rect = (x0, y0, x1, y1) => ctx.strokeRect(X(x0), Y(y1), (x1 - x0) * sc, (y1 - y0) * sc);
+  const dot = (x, y) => { ctx.beginPath(); ctx.arc(X(x), Y(y), Math.max(1.2, 0.25 * sc), 0, 2 * Math.PI); ctx.fill(); };
+  rect(-hl, -hw, hl, hw);
+  ctx.beginPath(); ctx.moveTo(X(0), Y(-hw)); ctx.lineTo(X(0), Y(hw)); ctx.stroke();
+  ctx.beginPath(); ctx.arc(X(0), Y(0), 9.15 * sc, 0, 2 * Math.PI); ctx.stroke();
+  dot(0, 0);
+  for (const s of [-1, 1]) {
+    const gl = s * hl;
+    rect(Math.min(gl, gl - s * 16.5), -20.16, Math.max(gl, gl - s * 16.5), 20.16);
+    rect(Math.min(gl, gl - s * 5.5), -9.16, Math.max(gl, gl - s * 5.5), 9.16);
+    rect(Math.min(gl, gl + s * 2), -3.66, Math.max(gl, gl + s * 2), 3.66);
+    dot(gl - s * 11, 0);
+    const a0 = s > 0 ? Math.PI - 0.9273 : -0.9273, a1 = s > 0 ? Math.PI + 0.9273 : 0.9273;
+    ctx.beginPath(); ctx.arc(X(gl - s * 11), Y(0), 9.15 * sc, a0, a1); ctx.stroke();
+    for (const t of [-1, 1]) {   // corner arcs, 1 m, inside the pitch (canvas y points down)
+      const a = s > 0 ? (t > 0 ? Math.PI / 2 : Math.PI) : (t > 0 ? 0 : 1.5 * Math.PI);
+      ctx.beginPath(); ctx.arc(X(gl), Y(t * hw), sc, a, a + Math.PI / 2); ctx.stroke();
+    }
+  }
+  pos = Math.max(0, pos);
+  const i = Math.min(Math.floor(pos), c.frames.length - 1);
+  const g0 = c.extra && c.extra.generated_from_frame;
+  const generated = c.source === "generated" && !(g0 && i < g0);
+  // fading trails, 2 s
+  if (opts.trails) {
+    const n = Math.round(2 * c.rate_hz), lo = Math.max(0, i - n);
+    const keys = c.slots.map((s) => s.slot).concat(["b"]);
+    ctx.lineWidth = 1.25; ctx.lineCap = "round";
+    for (const k of keys) {
+      const col = k === "b" ? COL["ball-edge"] : (c.slots[k].team === "home" ? COL.home : COL.away);
+      let prev = point(c.frames[lo], k);
+      for (let j = lo + 1; j <= i + 1 && j < c.frames.length; j++) {
+        const cur = j === i + 1 ? interp(c, pos, k) : point(c.frames[j], k);
+        if (prev && cur) {
+          ctx.strokeStyle = rgba(col, 0.6 * (j - lo) / (n + 1));
+          ctx.beginPath(); ctx.moveTo(X(prev[0]), Y(prev[1])); ctx.lineTo(X(cur[0]), Y(cur[1])); ctx.stroke();
+        }
+        prev = cur;
+      }
+    }
+  }
+  const r = Math.max(3, 0.85 * sc);
+  c.slots.forEach((s, k) => {
+    const p = interp(c, pos, k); if (!p) return;
+    ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), r, 0, 2 * Math.PI);
+    ctx.fillStyle = s.team === "home" ? COL.home : COL.away; ctx.fill();
+    ctx.lineWidth = 1; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+    if (s.slot === 0 || s.slot === 11) {
+      ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), r + 1.5, 0, 2 * Math.PI); ctx.lineWidth = 1.5; ctx.strokeStyle = COL.ink; ctx.stroke();
+    }
+  });
+  const b = interp(c, pos, "b");
+  if (b) {
+    ctx.beginPath(); ctx.arc(X(b[0]), Y(b[1]), Math.max(2.5, 0.6 * sc), 0, 2 * Math.PI);
+    ctx.fillStyle = COL.ball; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = COL["ball-edge"]; ctx.stroke();
+  }
+  // phase label, top left
+  const label = c.source === "real" ? "REAL" : (generated ? "GENERATED" : "REAL (observed input)");
+  ctx.font = `600 ${cw < 320 ? 9 : 10}px ${SANS}`; ctx.textAlign = "left"; ctx.textBaseline = "top";
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0.08em";
+  ctx.fillStyle = generated ? COL.accent : COL["ink-3"];
+  ctx.fillText(label, X(-hl) + 4, Y(hw) + 4);
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+}
+
+// ------------------------------------------------------------------ synced player for one section
+const PLAYERS = [];
+let activePlayer = null;
+function Player(host, section, panels) {   // panels: [{canvas, clip}]
+  const n = Math.max(...panels.map((p) => p.clip.frames.length));
+  const rate = panels[0].clip.rate_hz;
+  const S = { pos: 0, playing: false, last: 0, trails: true };
+  const g0 = panels.map((p) => p.clip.extra && p.clip.extra.generated_from_frame).find((x) => x);
+  const bar = el("div", { className: "player" });
+  const play = el("button", { className: "pp", type: "button", textContent: "Play" });
+  play.setAttribute("aria-label", "Play / pause");
+  const tl = el("div", { className: "timeline" });
+  tl.append(el("div", { className: "tl-track" }));
+  if (g0) {
+    const at = `calc(6px + (100% - 12px) * ${g0 / (n - 1)})`;
+    const gen = el("div", { className: "tl-gen" }); gen.style.left = at;
+    const mark = el("div", { className: "tl-mark" }, "<span>generated</span>"); mark.style.left = at;
+    tl.append(gen, mark);
+  }
+  const scrub = el("input", { type: "range", min: 0, max: n - 1, step: 0.001, value: 0 });
+  scrub.setAttribute("aria-label", "Playback position");
+  tl.append(scrub);
+  const clock = el("span", { className: "time" });
+  const spd = el("select", {}, '<option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>');
+  spd.setAttribute("aria-label", "Playback speed");
+  const sl = el("label", { className: "opt" }); sl.append("Speed ", spd);
+  const tr = el("label", { className: "opt" }, '<input type="checkbox" checked> trails (2 s)');
+  bar.append(play, tl, clock, sl, tr);
+  host.append(bar, el("div", { className: "keys" },
+    "<kbd>Space</kbd> play / pause · <kbd>←</kbd> <kbd>→</kbd> one frame (in the section you last used, or the one in view)"));
+  function draw() {
+    for (const p of panels) drawClip(p.canvas, p.clip, Math.min(S.pos, p.clip.frames.length - 1), S);
+    const t = S.pos / rate, i = Math.floor(S.pos);
+    clock.textContent = `${t.toFixed(1)} s / ${(n - 1) / rate} s · frame ${i + 1}/${n}` + (g0 ? (i < g0 ? " · observed" : " · generated") : "");
+    scrub.value = S.pos;
+  }
+  function tick() {
+    if (!S.playing) return;
+    // elapsed time from performance.now() on both ends (the rAF timestamp can precede the click's
+    // performance.now(), which made the first step negative and stopped playback)
+    const now = performance.now();
+    S.pos = Math.max(0, S.pos + Math.max(0, now - S.last) / 1000 * rate * +spd.value); S.last = now;
+    if (S.pos >= n - 1) { S.pos = n - 1; set(false); draw(); return; }
+    draw(); requestAnimationFrame(tick);
+  }
+  function set(on) {
+    S.playing = on; play.textContent = on ? "Pause" : "Play";
+    if (on) { if (S.pos >= n - 1) S.pos = 0; S.last = performance.now(); requestAnimationFrame(tick); }
+  }
+  play.onclick = () => set(!S.playing);
+  scrub.oninput = () => { set(false); S.pos = +scrub.value; draw(); };
+  tr.firstChild.onchange = (e) => { S.trails = e.target.checked; draw(); };
+  const api = { draw, section,
+                toggle: () => set(!S.playing),
+                step: (d) => { set(false); S.pos = Math.min(n - 1, Math.max(0, Math.round(S.pos) + d)); draw(); },
+                seek: (p) => { S.pos = Math.min(n - 1, Math.max(0, p)); draw(); } };
+  for (const ev of ["pointerdown", "focusin"]) section.addEventListener(ev, () => { activePlayer = api; });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(() => draw()); panels.forEach((p) => ro.observe(p.canvas)); }
+  PLAYERS.push(api);
+  draw();
+  return api;
+}
+
+function panel(host, title, kind, gen, clip, measured) {
+  const f = el("figure", { className: "panel" });
+  f.append(el("figcaption", { className: "cap" },
+    `<span class="cap-title">${title}</span><span class="cap-kind${gen ? " gen" : ""}">${kind}</span>`));
+  const cv = el("canvas");
+  cv.setAttribute("role", "img"); cv.setAttribute("aria-label", `${title}: top-down pitch, ${kind}`);
+  f.append(cv);
+  if (measured != null) f.append(el("div", { className: "measure" }, `<span>measured average speed</span><span class="mono">${fmt(measured)} m/s</span>`));
+  host.append(f);
+  return { canvas: cv, clip, div: f };
+}
+
+// ------------------------------------------------------------------ 1. continue
+function buildContinue() {
+  const C = DEMO.continue;
+  $("contLead").textContent = `The model sees ${C.in_frames / 2.5} s of real play (${C.in_frames} frames at 2.5 Hz, all 22 players
+    and the ball) and writes the next ${C.gen_frames / 2.5} s.`;
+  $("contIntro").innerHTML = `Left: what really happened. Right: the same first ${C.in_frames / 2.5} s, then the model's
+    continuation (the timeline marks where generation starts). Delta model, checkpoint <code>${C.model}</code>.`;
+  const host = $("contPanels");
+  const ps = [panel(host, "Real clip", "real · 20 s", false, C.panels[0]),
+              panel(host, "Model continuation", `${C.in_frames / 2.5} s real + ${C.gen_frames / 2.5} s generated`, true, C.panels[1])];
+  Player($("contCtl"), $("secCont"), ps);
+  $("contN").textContent = C.n_samples;
+  const T = C.table, hs = Object.keys(T.model);
+  const names = { model: "model", constant_velocity: "constant velocity", stand_still: "stand still" };
+  let h = `<table><caption>Player ADE / FDE (m), by horizon</caption><thead><tr><th>method</th>` +
+          hs.map((x) => `<th class="num">${x.replace("s", " s")}</th>`).join("") + "</tr></thead><tbody>";
+  for (const m of Object.keys(names)) {
+    h += `<tr><th>${names[m]}</th>` + hs.map((x) => {
+      const ba = Math.min(...Object.keys(names).map((k) => T[k][x].ade));
+      const bf = Math.min(...Object.keys(names).map((k) => T[k][x].fde));
+      const b = (v, best) => v === best ? `<b>${fmt(v)}</b>` : fmt(v);
+      return `<td>${b(T[m][x].ade, ba)} / ${b(T[m][x].fde, bf)}</td>`;
+    }).join("") + "</tr>";
+  }
+  $("contTable").innerHTML = h + "</tbody></table><p class='meta'>ADE = mean error over the horizon, FDE = error at its last frame; bold = lowest of the three</p>";
+  $("ballAde").textContent = `model ${fmt(C.ball.model.ade, 1)} m vs constant velocity ${fmt(C.ball.constant_velocity.ade, 1)} m`;
+  $("contRule").innerHTML = `Clip choice (fixed rule, not picked by hand): ${C.rule}. Result: <code>${C.clip_id}</code>,
+    clip ${C.test_position} of ${C.n_test_clips}` + (C.skipped.length ? `; skipped ${C.skipped.length} earlier clip(s) with invalid output` : "; no clip skipped") +
+    `. Sample validity ${fmt(C.validity * 100, 0)}%.`;
+}
+
+// ------------------------------------------------------------------ 2. speed
+let speedPanels = [];
+function buildSpeed() {
+  const P = DEMO.speed, st = P.stats;
+  $("speedIntro").innerHTML = `Multi-tag model (checkpoint <code>${P.model}</code>), ${P.clip_seconds} s clips. The prompt ends with
+    <code>Tags: speed X.X, ball halfway crossings ${P.crossings_tag}</code>; only the speed changes between the three generated panels.
+    These prompts give the model <strong>no observed frames</strong>: all three panels share the same prompt header (format and squad
+    numbers) and differ only in the speed tag, so each one starts from its own generated positions. Fourth panel: the real clip the
+    prompt was built from. All four play in sync.`;
+  const host = $("speedPanels");
+  speedPanels = P.panels.map((p) => ({ ...panel(host, `Requested ${p.requested.toFixed(1)} m/s`,
+      `${p.level} · generated`, true, p.doc, p.measured), requested: p.requested, level: p.level }));
+  const real = panel(host, "Real clip", "real", false, P.real.doc, P.real.measured);
+  Player($("speedCtl"), $("secSpeed"), [...speedPanels, real]);
+  const short = P.clip_id.split("/").slice(-2).join("/");
+  const agg = `<table><caption>Mean generated speed (m/s) by requested speed</caption><thead><tr><th></th>` +
+    P.aggregate.map((a) => `<th class="num">${a.requested.toFixed(1)} m/s</th>`).join("") + "</tr></thead><tbody>" +
+    `<tr><th>all ${P.n_dose_clips} clips: mean generated [95% CI]</th>` +
+    P.aggregate.map((a) => `<td><b>${withCi(a.mean_generated, a.ci95)}</b></td>`).join("") + "</tr>" +
+    `<tr><th>samples</th>` + P.aggregate.map((a) => `<td>${a.n} (${a.n_clips} clips)</td>`).join("") + "</tr>" +
+    `<tr class="here"><th>this clip (sample 0), <span class="mono">${short}</span>, on screen</th>` +
+    P.panels.map((p) => `<td>${fmt(p.measured)}</td>`).join("") + "</tr></tbody></table>";
+  $("speedNote").innerHTML = `<p class="note-h">One clip is an anecdote; this is the result.</p>
+    <p class="small" style="margin:0">Mean generated speed at each requested level,
+    over all valid samples of all ${P.n_dose_clips} speed-dose test clips (2 samples per clip and level; CI from a bootstrap that
+    resamples whole clips):</p><div class="tbl-wrap">${agg}</div><p>Spearman(requested, generated) ${fmt(st.spearman, 2, true)} ${ci(st.spearman_ci)}, dose-response slope
+    ${fmt(st.slope, 2, true)} ${ci(st.slope_ci)}: <span class="verdict">speed tag ${st.pass ? "passes" : "fails"}</span>
+    the criteria fixed before the run. The response is compressed: asking for 3.0 m/s gives about 2.5.
+    "Average speed" = mean player speed over the clip, measured the same way as the training tag.</p>`;
+  $("speedRule").innerHTML = `Clip choice (fixed rule): ${P.rule}. Result: <code>${P.clip_id}</code>` +
+    (P.skipped.length ? `; skipped ${P.skipped.length} earlier clip(s)` : "; no clip skipped") + ".";
+}
+
+// ------------------------------------------------------------------ input box: tempo words only
+function hits(pattern, text, neg) {
+  const re = new RegExp(`\\b(?:${pattern})\\b`, "g");
+  let pos = false, ng = false, m;
+  while ((m = re.exec(text)) !== null) {
+    if (neg.test(text.slice(0, m.index))) ng = true; else pos = true;
+    if (m[0].length === 0) re.lastIndex++;
+  }
+  return [pos, ng && !pos];
+}
+// Mirrors build_demo.tempo_request() (tested against it with node). Deliberately narrower than
+// prompt_layer.interpret(): only TEMPO words set the speed; STYLE phrases (back-and-forth, slow build-up
+// incl. "patient", one-sided) are reported as not supported, never mapped. See build_demo.tempo_request.
+function tempoRequest(text) {
+  const R = DEMO.rules, t = text.toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+  const neg = new RegExp(R.neg);
+  const out = { speed: R.levels.medium, level: "medium", matched: null, negated: [], unsupported: [], numbers_ignored: false };
+  for (const s of R.style) if (hits(s.pattern, t, neg)[0]) out.unsupported.push(s.label);
+  for (const r of R.tempo) {
+    const [pos, ng] = hits(r.pattern, t, neg);
+    if (ng) out.negated.push(r.label);
+    if (pos && out.matched === null) { out.speed = R.levels[r.level]; out.level = r.level; out.matched = r.label; }
+  }
+  out.numbers_ignored = new RegExp(R.speed_num).test(t) || new RegExp(R.cross_num).test(t);
+  return out;
+}
+function ask() {
+  const text = $("ask").value.trim(); if (!text) return;
+  const r = tempoRequest(text);
+  const lines = [];
+  lines.push(r.matched ? `Tempo word <strong>${r.matched}</strong> → speed tag <code>${r.speed.toFixed(1)}</code> (${r.level}).`
+                       : `No tempo word found → default <code>${r.speed.toFixed(1)}</code> (medium).`);
+  if (r.negated.length) lines.push(`Ignored, negated: ${r.negated.join(", ")}.`);
+  if (r.numbers_ignored) lines.push("Numbers are not used in this demo; only tempo words are mapped.");
+  if (r.unsupported.length) lines.push(`<span class="verdict">not supported</span> <strong>${r.unsupported.join(", ")}</strong>: these describe
+    how often the ball changes halves or how the play is built, and the crossings tag had no effect on the model (section 3),
+    so they are not mapped to anything.` + (r.unsupported.includes("slow build-up") ? ` (The full prompt layer,
+    <code>prompt_layer.py</code>, would also set speed 1.9 for "slow build-up" phrases such as "patient"; this demo maps tempo
+    words only, so only an explicit tempo word like "slow" changes the speed here.)` : ""));
+  $("askOut").innerHTML = lines.join("<br>");
+  for (const p of speedPanels) p.div.classList.toggle("hl", Math.abs(p.requested - r.speed) < 1e-9);
+}
+
+// ------------------------------------------------------------------ 3. crossings
+function buildCross() {
+  const X = DEMO.crossings;
+  $("crossIntro").innerHTML = `The same model was also trained with a second tag, the number of times the ball crosses the halfway
+    line in the 20 s clip, so that "a back-and-forth game" could ask for 3 crossings. It had <strong>no effect</strong>: the model
+    produces about one crossing per clip whatever is asked, which is how often the ball crosses halfway in real clips.
+    <span class="verdict">crossings tag fails</span> (Spearman ${fmt(X.spearman, 2, true)} ${ci(X.spearman_ci)}, slope
+    ${fmt(X.slope, 2, true)} ${ci(X.slope_ci)}). Because the rule fixed before the run required both tags to pass, the multi-tag
+    retrain as a whole is recorded as a fail, although the speed tag passed on its own. So "back-and-forth" prompts cannot be steered yet.`;
+  let h = `<table><caption>Requested vs generated crossings, all valid samples</caption><thead><tr><th>requested crossings</th>
+    <th class="num">samples</th><th class="num">mean generated crossings</th><th class="num">mean generated speed (m/s)</th></tr></thead><tbody>`;
+  for (const r of X.by_level) h += `<tr><th>${r.requested}</th><td>${r.n}</td><td>${fmt(r.mean_generated)}</td><td>${fmt(r.mean_generated_speed)}</td></tr>`;
+  $("crossTable").innerHTML = h + "</tbody></table>";
+  $("crossCounts").textContent = "Generated crossings per clip, all valid samples: " +
+    Object.entries(X.generated_counts).map(([k, v]) => `${k}: ${v}`).join(", ") + ".";
+}
+
+$("matchId").textContent = DEMO.match;
+buildContinue(); buildSpeed(); buildCross();
+$("askBtn").onclick = ask;
+$("ask").addEventListener("keydown", (e) => { if (e.key === "Enter") ask(); });
+
+// keyboard: space = play / pause, left / right = one frame, in the section last used (else the most visible one)
+function visiblePlayer() {
+  let best = null, area = 0;
+  for (const p of PLAYERS) {
+    const b = p.section.getBoundingClientRect();
+    const v = Math.max(0, Math.min(b.bottom, innerHeight) - Math.max(b.top, 0));
+    if (v > area) { area = v; best = p; }
+  }
+  return best;
+}
+document.addEventListener("keydown", (e) => {
+  const t = e.target;
+  if (t.tagName === "SELECT" || t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && t.type === "text")) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const p = activePlayer || visiblePlayer(); if (!p) return;
+  if (e.key === " " && t.tagName !== "BUTTON") { e.preventDefault(); p.toggle(); }
+  else if (e.key === "ArrowLeft") { e.preventDefault(); p.step(-1); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); p.step(1); }
+});
+
+// #pos=<frame>&ask=<text>: open at a frame / with a request filled in (for screenshots and links)
+const H = new URLSearchParams(location.hash.slice(1));
+if (H.has("pos")) PLAYERS.forEach((p) => p.seek(+H.get("pos")));
+if (H.has("ask")) { $("ask").value = H.get("ask"); ask(); }
+</script>
+</body>
+</html>

@@ -65,6 +65,9 @@ River runs (results under "Runs")
 - [x] 20. Evaluate the delta model (2026-12-04)
 - [x] 21. Nolabel run (est. $31.32): dropped, not run (user decision 2026-12-04). The ablation is
   missing, so no claim is made that delta beats nolabel.
+- [x] 22. Multi-tag retrain (speed + ball halfway crossings tags, 20 s clips), 3 epochs, one run
+  (approved 2026-12-04, run 2026-12-06): speed passes, crossings fails, so the retrain fails
+  (results under "Runs"). No follow-up run (stop rule).
 
 ## Decisions
 
@@ -258,7 +261,8 @@ is used. "Spent" is the scripts' client-side estimate.
 attempt that crashed on the async API, about $0.04), full training $19.65; on 2026-12-04 a
 one-prompt capacity test about $0.01 and the full sampling about $2.10. Then on 2026-12-04: swapped-caption test about $0.85, speed
 pilot training $9.30 (2 epochs) + $4.70 (epoch 3), two sampling checks about $0.02, pilot evaluation
-sampling 3 x $1.01. Total about $41.2.
+sampling 3 x $1.01. Total about $41.2. Then on 2026-12-06: multi-tag retrain $19.55, one-request
+check about $0.01, multi-tag evaluation sampling about $3.67. **Total about $64.4.**
 
 ### Smoke run (run `6e402932-2738-4022-947e-80c400e1f18a`)
 
@@ -421,6 +425,66 @@ Design and data: `docs/TRACK_A_CAPTION_PLAN.md` ("Speed-only pilot as built"). 8
 - **Scope:** one held-out match (J03WMX), one tag (speed), 60 clips. Per the stop rule fixed before
   epoch 3, there is no further speed-tag training. Whether to run a full caption retrain built on
   short tags is a separate decision.
+
+### Multi-tag retrain (2026-12-06, run `9e3173f6-8c8c-41fd-a744-2de66b856894`)
+
+Design, tags, survey and the pass criteria (fixed before the run): `docs/TRACK_A_CAPTION_PLAN.md`
+("Multi-tag retrain"). 20 s clips, one line `Tags: speed X.X, ball halfway crossings N` as the only
+conditioning, 770 train examples (4.12M tokens), resumed from `pilot-speed-e3-final` with optimizer
+state, LoRA rank 32, constant lr 2e-4, batch 8.
+
+- **Training:** 291 steps (3 epochs). River took about 7 minutes to assign a worker (13:04 launch,
+  model created 13:11:32), then 13:11-14:13, about $19.55. Train loss 2358 (step 1) -> 1867 (291).
+  Val loss (88 val clips per pass) **rose** the whole run: 2504.7 (step 50), 2536.6 (100), 2561.4
+  (150), 2657.8 (200), 2686.7 (250), 2669.1 (291). Per the plan the final checkpoint is evaluated
+  anyway. Checkpoints `multitag-epoch1/2(-inf)`, `multitag-step100/200`, `multitag-final(-inf)`.
+- **Sampling check:** one request on `multitag-final-inf` returned in 119 s, no errors (about $0.01).
+- **Evaluation sampling:** `river_sample.py --prompts .../multitag_r0p5/eval_prompts.jsonl` (180
+  test-match prompts from J03WMX, 2 samples each, temperature 1.0, `--call-timeout 600`),
+  14:16-14:26: 360 samples, 0 errors, about $3.67. Scored by `scripts/trackA/multitag_eval.py`
+  (`samples/multitag-final/multitag_report.md`, git-ignored).
+
+Fully valid: 338 / 360 (mean validity 0.991); asked 112/120, speed dose 117/120, crossings dose 109/120.
+
+| | speed | crossings |
+|---|---|---|
+| as stated: Spearman(requested, generated) [95% CI, clips resampled] | +0.36 [+0.16, +0.53] | -0.06 [-0.25, +0.14] |
+| as stated: mean abs(generated - requested) | 0.41 m/s | 0.96 |
+| dose-response slope [95% CI] | +0.55 [+0.40, +0.70] | -0.06 [-0.19, +0.06] |
+| cross-talk slope (other tag's generated value) [95% CI] | -0.16 [-0.48, +0.16] crossings per m/s | -0.02 [-0.08, +0.04] m/s per crossing |
+| valid samples (asked + that tag's dose set) | 229 | 221 |
+| result (criteria fixed before the run) | **pass** | **fail** |
+
+| requested speed (m/s) | 1.9 | 2.4 | 3.0 |
+|---|---|---|---|
+| mean generated speed (n) | 1.94 (40) | 2.26 (39) | 2.54 (38) |
+
+| requested crossings | 0 | 1 | 3 |
+|---|---|---|---|
+| mean generated crossings (n) | 0.89 (37) | 0.73 (37) | 0.69 (35) |
+| possession changes, positions-only proxy (reported, not a criterion) | 1.46 | 1.84 | 1.51 |
+
+- **Retrain: fail**, only because the rule fixed before the run required both tags to pass:
+  speed passes on its own, crossings fails.
+- **Speed passes again**, with a smaller slope and Spearman than the speed-only pilot (slope +0.55 vs +0.90,
+  Spearman +0.36 vs +0.52). The generated speed now spans 1.94 -> 2.54 m/s for a requested 1.9 ->
+  3.0 and has no upward offset (mean error 0.41 m/s vs 0.66). The comparison with the pilot is not
+  like for like: the pilot used 8 s clips, 1,260 train examples and 474 steps from the delta model,
+  while the multi-tag model used 20 s clips, 770 train examples and 291 more steps on top of the
+  pilot, with different requested levels (1.7 / 2.4 / 3.4 vs 1.9 / 2.4 / 3.0 m/s) and different test
+  clips. The difference is confounded by clip length, example count and amount of training, so it
+  should not be read as the second tag "diluting" the speed tag; that was not tested.
+- **The crossings tag has no effect.** Generated crossings stay at about 0.7-0.9 per 20 s clip
+  whatever is requested; across all valid samples the counts are 0: 140, 1: 132, 2: 43, 3: 18,
+  4+: 5. That matches how often the ball crosses halfway in real clips (as-stated test clips: real mean 0.96,
+  generated 0.98), so the model learned the base rate, not the tag. "Back-and-forth" prompts
+  (crossings 3) are therefore **not** steerable with this model.
+- **Likely reasons (not tested):** a crossing is a rare event far from the tag in the text (one
+  ball line out of 50 frames per crossing), while speed is visible in every player line; and
+  the rising val loss suggests training overfit the 770 train clips rather than learning the tag.
+  Too few examples is not enough to explain it: 3+ crossings is the thinnest level (104 train
+  clips), but the model does not separate 0 from 1 crossing either (246 and 271 train clips).
+- **Stop rule:** one retrain, no follow-up run.
 
 ## River facts used (from docs.river.ai, read 2026-11-29)
 
