@@ -90,6 +90,35 @@ def test_refuses_output_outside_data():
     assert not (REPO_ROOT / "viewer" / "demo.html").exists()
 
 
+def test_publish_refuses_non_idsse():
+    bd = _load()
+    assert bd.non_idsse({"match": "idsse_A", "continue": {"clip_id": "idsse_A/p1/0", "panels": [{"game_id": "idsse_A"}]}}) == []
+    assert bd.non_idsse({"speed": {"panels": [{"clip_id": "metrica_sample_game_1/p1/0"}]}}) == ["metrica_sample_game_1/p1/0"]
+    assert bd.non_idsse([{"game_id": "wcsf_groningen_match1"}]) == ["wcsf_groningen_match1"]
+    try:
+        bd.main(["--publish", "--out", str(TMP / "x.html")])
+    except SystemExit as e:
+        assert e.code == 2                                     # argparse: not allowed together
+    else:
+        raise AssertionError("--publish with --out accepted")
+
+
+def test_published_page_matches_build():
+    """docs/demo/index.html (committed) holds IDSSE data only and the same data as a fresh build."""
+    need_files(*SAMPLES, how="needs the model samples from River (paid inference, see docs/WRITEUP.md)")
+    pub = (REPO_ROOT / "docs" / "demo" / "index.html")
+    assert pub.exists(), "run scripts/trackA/build_demo.py --publish"
+    d = _embedded(pub.read_text(encoding="utf-8"))
+    assert _load().non_idsse(d) == [] and d["match"].startswith("idsse_")
+    bd = _load()
+    try:
+        with no_network():
+            assert bd.main(["--out", str(TMP / "index.html")]) == 0
+        assert _embedded((TMP / "index.html").read_text(encoding="utf-8")) == d, "docs/demo is stale: rebuild with --publish"
+    finally:
+        shutil.rmtree(TMP, ignore_errors=True)
+
+
 CASES = ["a slow game", "a fast, frantic match", "frantic", "medium tempo please", "medium", "a calm, quiet spell",
          "A back-and-forth game", "not a fast game", "not slow, a fast back-and-forth game", "slow build-up from the back",
          "patient possession play", "end-to-end football", "speed 2.7 with 3 crossings", "high-tempo pressing", ""]
@@ -125,5 +154,6 @@ def test_tempo_js_matches_python():
 
 
 if __name__ == "__main__":
-    sys.exit(run([test_template_has_no_data, test_build_page, test_refuses_output_outside_data, test_tempo_only_rules,
+    sys.exit(run([test_template_has_no_data, test_build_page, test_refuses_output_outside_data,
+                  test_publish_refuses_non_idsse, test_published_page_matches_build, test_tempo_only_rules,
                   test_tempo_js_matches_python]))

@@ -10,20 +10,28 @@ it. A second tag (how often the ball crosses halfway) and long free-text caption
 
 ## Demo
 
+### ▶ [Open the interactive demo](https://ryanginsburg.github.io/genai-sports-trajectories/demo/)
+
+Play, pause and scrub real and generated clips from the held-out match, and type a tempo
+request ("a slow game", "frantic") to see which generated clip it maps to. It runs in the
+browser, with no install and no server: everything is in one HTML file
+([docs/demo/index.html](docs/demo/index.html)). The previews below are recordings of it;
+click one to open that section.
+
 ### 1. The model continues real play
 
 The model sees 8 s of real play from the held-out match and writes the next 12 s.
 Left: what really happened. Right: the model's version, from the "generated" mark on the
 timeline.
 
-![Real clip next to the model's continuation](docs/assets/demo_continue.gif)
+[![Real clip next to the model's continuation](docs/assets/demo_continue.gif)](https://ryanginsburg.github.io/genai-sports-trajectories/demo/#secCont)
 
 ### 2. "Play faster": steering with a speed tag
 
 The same model, prompted with `Tags: speed 1.9`, `2.4` and `3.0` (mean player speed in m/s),
 generates a whole 20 s clip each time; the real clip is on the right for scale.
 
-![Three generated clips at requested speeds 1.9, 2.4 and 3.0 m/s, next to the real clip](docs/assets/demo_speed.gif)
+[![Three generated clips at requested speeds 1.9, 2.4 and 3.0 m/s, next to the real clip](docs/assets/demo_speed.gif)](https://ryanginsburg.github.io/genai-sports-trajectories/demo/#secSpeed)
 
 These four panels are one clip, and a single clip is noisy (here the two faster requests
 come out almost the same). Over all 60 test clips the generated speed follows the request:
@@ -39,8 +47,8 @@ end-to-end game" can't be steered with this model.
 <sub>Tracking data: IDSSE, official DFL data, CC BY 4.0 (Bassek et al. 2025, see
 [Data and licences](#data-and-licences)). Positions are normalized (home team attacks
 left to right) and resampled to 2.5 Hz; generated panels are model output, not DFL data.
-The GIFs are recordings of the interactive demo page (play, pause, scrub, and a tempo
-text box), built by `scripts/trackA/build_demo.py`.</sub>
+The demo page is built by `scripts/trackA/build_demo.py --publish` from the model's
+samples.</sub>
 
 ## Results
 
@@ -97,11 +105,12 @@ scripts/
   trackA/          build training files, train/sample on River, evaluate, build the demo
   validate_dataset.py, inspect_idsse.py, plot_frame.py, export_viewer_json.py
 viewer/
-  demo_template.html   the demo page (data is filled in by build_demo.py)
+  demo_template.html   the demo page template (build_demo.py fills in the data)
   index.html           clip viewer: open it and drop in clip JSON files
 configs/           match split, caption thresholds
 data/standardized/idsse/   the 7 IDSSE matches in the shared format (Parquet)
 docs/
+  demo/index.html  the built demo page, served by GitHub Pages
   WRITEUP.md       results and caveats
   DATA_FORMAT.md, CLIP_TEXT_FORMAT.md, COMMON_API.md, SETUP.md
   datasets/        notes per dataset (source, conventions, quality checks)
@@ -136,7 +145,7 @@ The River scripts (`scripts/trackA/river_train.py`, `river_sample.py`) are **dry
 default**: they validate the files and print the planned calls and cost. A real run needs
 `pip install river-client==0.24.0`, `RIVER_API_KEY` in the environment, `--run` and a
 `--max-usd` cap. Model samples are not in the repo, so the demo page can only be rebuilt
-after sampling. Every command used is in
+after sampling (the built page is committed in `docs/demo/`). Every command used is in
 [docs/history/TRACK_A_LOG.md](docs/history/TRACK_A_LOG.md).
 
 ## Data and licences

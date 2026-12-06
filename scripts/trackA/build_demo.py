@@ -3,6 +3,12 @@
     .venv/bin/python scripts/trackA/build_demo.py
     open data/processed/demo/index.html
 
+    .venv/bin/python scripts/trackA/build_demo.py --publish   # -> docs/demo/index.html (GitHub Pages)
+
+--publish writes the same page to docs/demo/index.html, the one tracking-derived file that is
+committed (user decision 2026-12-06: IDSSE is CC BY 4.0 and credited in the page). It refuses
+unless every clip in the page is IDSSE. Every other output stays under data/ (git-ignored).
+
 Writes one self-contained HTML file, data/processed/demo/index.html (git-ignored: it embeds IDSSE
 tracking data and generated clips), from viewer/demo_template.html plus:
 
@@ -50,6 +56,7 @@ MT_SAMPLES = RIVER / "samples" / "multitag-final" / "samples.jsonl"
 MT_REPORT = RIVER / "samples" / "multitag-final" / "multitag_report.json"
 TEMPLATE = REPO_ROOT / "viewer" / "demo_template.html"
 OUT = REPO_ROOT / "data" / "processed" / "demo" / "index.html"
+PUBLISH = REPO_ROOT / "docs" / "demo" / "index.html"
 PLACEHOLDER = "/*__DEMO_DATA__*/null"
 RATE = 2.5
 LEVEL_NAMES = {v: k for k, v in pl.SPEED.items()}       # 1.9 -> low, 2.4 -> medium, 3.0 -> high
@@ -254,14 +261,35 @@ def _nan_to_none(x):
     return x
 
 
+def non_idsse(x) -> list[str]:
+    """Every clip/match id in the page data that is not IDSSE (must be empty to publish)."""
+    out = []
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if k in ("match", "clip_id", "game_id") and isinstance(v, str) and not v.startswith("idsse_"):
+                out.append(v)
+            out += non_idsse(v)
+    elif isinstance(x, list):
+        for v in x:
+            out += non_idsse(v)
+    return out
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--out", type=Path, default=OUT)
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--out", type=Path, default=OUT)
+    g.add_argument("--publish", action="store_true", help="write docs/demo/index.html (IDSSE only)")
     a = ap.parse_args(argv)
-    out = a.out if a.out.is_absolute() else REPO_ROOT / a.out
-    if not out.resolve().is_relative_to((REPO_ROOT / "data").resolve()):
-        raise SystemExit("the demo page embeds tracking data: write it under data/ (git-ignored)")
+    out = PUBLISH if a.publish else (a.out if a.out.is_absolute() else REPO_ROOT / a.out)
+    if not a.publish and not out.resolve().is_relative_to((REPO_ROOT / "data").resolve()):
+        raise SystemExit("the demo page embeds tracking data: write it under data/ (git-ignored), "
+                         "or use --publish for docs/demo/index.html")
     data = _nan_to_none(build())
+    if a.publish:
+        bad = non_idsse(data)
+        if bad or not data["match"].startswith("idsse_"):
+            raise SystemExit(f"refusing to publish: non-IDSSE data in the page {sorted(set(bad))[:5]}")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render(data), encoding="utf-8")
     c, s = data["continue"], data["speed"]
