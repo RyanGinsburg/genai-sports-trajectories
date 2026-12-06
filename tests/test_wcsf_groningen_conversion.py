@@ -26,6 +26,9 @@ sys.path.insert(0, str(REPO_ROOT))
 from src.loaders import wcsf_groningen as loader  # noqa: E402
 
 GAME = REPO_ROOT / "data" / "standardized" / "wcsf_groningen" / "wcsf_groningen_match1"
+if not ((REPO_ROOT / "data/standardized/wcsf_groningen").is_dir() and (REPO_ROOT / "data/raw/wcsf_groningen").is_dir()):
+    print("SKIP: needs data/raw/wcsf_groningen/ and data/standardized/wcsf_groningen/ (not redistributable, not in the public repo)")
+    sys.exit(0)
 TR = pd.read_parquet(GAME / "tracking.parquet")
 BALL = pd.read_parquet(GAME / "ball.parquet")
 POSS = pd.read_csv(GAME / "possession.csv")

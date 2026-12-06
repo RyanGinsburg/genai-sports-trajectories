@@ -92,7 +92,7 @@ Stage 2 only starts if speed and at least one of team / zone pass.
 
 ## Speed-only pilot as built (2026-12-04, option C; not run)
 
-The swapped-caption test (docs/TRACK_A.md, Runs) confirmed the delta model ignores captions.
+The swapped-caption test (docs/history/TRACK_A_LOG.md, Runs) confirmed the delta model ignores captions.
 Built with `scripts/trackA/build_pilot_speed.py` into `data/processed/river/pilot_speed_r0p5/`
 (git-ignored):
 
@@ -119,9 +119,9 @@ Built with `scripts/trackA/build_pilot_speed.py` into `data/processed/river/pilo
   sampled and compared on the same eval prompts (each at most $1.27). Time: the delta run took about
   12 s per step at about 43k tokens per step; pilot steps carry about 18.6k tokens, so roughly 30-65 min.
 
-## Third epoch: rules fixed before the run (2026-12-05; approved and run 2026-12-04: pass, see docs/TRACK_A.md)
+## Third epoch: rules fixed before the run (2026-12-05; approved and run 2026-12-04: pass, see docs/history/TRACK_A_LOG.md)
 
-Epoch 2 was a partial pass (docs/TRACK_A.md, "Speed-only caption pilot"): Spearman +0.57
+Epoch 2 was a partial pass (docs/history/TRACK_A_LOG.md, "Speed-only caption pilot"): Spearman +0.57
 [+0.40, +0.70] passes; slope 0.48 [0.38, 0.57] is just under the 0.5 bar.
 
 - **Training:** resume from the training checkpoint `pilot-speed-final`
@@ -137,13 +137,13 @@ Epoch 2 was a partial pass (docs/TRACK_A.md, "Speed-only caption pilot"): Spearm
 - **Sampling check:** before the evaluation sampling, one request against the new
   `pilot-speed-e3-final-inf` checkpoint with a 5-minute timeout; no evaluation batch if it
   doesn't return.
-- **Reporting:** one table with epochs 1, 2 and 3 in docs/TRACK_A.md, whatever the result.
+- **Reporting:** one table with epochs 1, 2 and 3 in docs/history/TRACK_A_LOG.md, whatever the result.
 - **Stop rule:** no further speed-tag training after epoch 3, whatever the result. A pass or a
   fail is written up as it is; the criteria are not changed after seeing the numbers.
 - **Remaining River spend:** about $1.02 (check + evaluation) unless we decide on the full
   caption retrain after seeing epoch 3.
 
-## Multi-tag retrain for "back-and-forth" prompts (planned 2026-12-04; approved 2026-12-04: 3 epochs, about $23.2; run 2026-12-06: speed pass, crossings fail, retrain fail, see docs/TRACK_A.md)
+## Multi-tag retrain for "back-and-forth" prompts (planned 2026-12-04; approved 2026-12-04: 3 epochs, about $23.2; run 2026-12-06: speed pass, crossings fail, retrain fail, see docs/history/TRACK_A_LOG.md)
 
 Goal: a demo where natural language ("a back-and-forth game", "slow build-up") steers the
 generated clip, using what the speed pilot showed works: short tags measured from the data,
@@ -294,5 +294,5 @@ criteria above are not changed after seeing numbers, and there is no follow-up t
 
 **Outcome (2026-12-06):** speed passed (Spearman +0.36 [+0.16, +0.53], slope +0.55 [+0.40, +0.70]),
 crossings failed (Spearman -0.06 [-0.25, +0.14], slope -0.06 [-0.19, +0.06]); the retrain fails.
-Full results: `docs/TRACK_A.md`, "Multi-tag retrain". The prompt layer's crossings mapping
+Full results: `docs/history/TRACK_A_LOG.md`, "Multi-tag retrain". The prompt layer's crossings mapping
 therefore has no measured effect on the generated clip.

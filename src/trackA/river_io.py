@@ -3,7 +3,7 @@
 Nothing here talks to the network. The River SDK (`river_client`) is imported only by
 `import_river()`, which the scripts call only under --run.
 
-API facts used (docs.river.ai, read 2026-11-29; see docs/TRACK_A.md "River API"):
+API facts used (docs.river.ai, read 2026-11-29; see docs/history/TRACK_A_LOG.md "River API"):
   client  = river.Client(api_key=os.environ["RIVER_API_KEY"])     (quickstart, SFT guide)
   session = client.session(project=...)  context manager          (SFT guide; **tags)
   model   = session.create_model(base_model=..., lora=river.LoraConfig(rank=...), checkpoint=None)

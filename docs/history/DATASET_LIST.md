@@ -16,11 +16,11 @@ entry only once it has actually been inspected. Details are in each
 
 | Dataset | Tier | Tracking type | Games (local) | FPS | All 22 observed | Ball | Events | Downloaded | Inspected | Standardized |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [IDSSE](datasets/idsse.md) | 1 | `stadium_optical` | 7 | 25 | Yes | Yes | Yes | Yes | Yes | 7 of 7 |
-| [PFF World Cup 2022](datasets/pff_world_cup.md) | 2 | `broadcast` | 22 of 64 | 29.97 (~15 Hz real) | No (63% estimated) | Partial | 15 of 22 | Partial | Yes | No |
-| [Metrica sample data](datasets/metrica.md) | not assigned (professional status unverified) | `unknown` | 3 | 25 | Unknown (no gaps; motion smoother than TRACAB) | Partial (32–41% missing) | Yes | Yes | Yes | 3 of 3 |
-| [WCSF Groningen](datasets/wcsf_groningen.md) | 2 | `unknown` (README: "optical") | 1 | 10 (from 25 Hz; 50% of rows `interpolated` by the source) | Unknown (22 every frame, no gaps; y sign unconfirmed) | Yes (100% of frames, no z) | No | Yes | Yes | 1 of 1, converted with caveats: 10 Hz; half of rows source-interpolated; y sign unconfirmed; internal-only license |
-| [LaLiga 2 / Footovision](datasets/laliga2_footovision.md) | 2 (parked) | `unknown` (video-derived) | 5 (2 with player tracking) | 25 | Unknown (22 every frame, no flags; goalkeepers held) | Synthetic (interpolated from events) | Yes (5 of 5) | Yes | Yes | No (parked) |
+| [IDSSE](../datasets/idsse.md) | 1 | `stadium_optical` | 7 | 25 | Yes | Yes | Yes | Yes | Yes | 7 of 7 |
+| PFF World Cup 2022 | 2 | `broadcast` | 22 of 64 | 29.97 (~15 Hz real) | No (63% estimated) | Partial | 15 of 22 | Partial | Yes | No |
+| [Metrica sample data](../datasets/metrica.md) | not assigned (professional status unverified) | `unknown` | 3 | 25 | Unknown (no gaps; motion smoother than TRACAB) | Partial (32–41% missing) | Yes | Yes | Yes | 3 of 3 |
+| [WCSF Groningen](../datasets/wcsf_groningen.md) | 2 | `unknown` (README: "optical") | 1 | 10 (from 25 Hz; 50% of rows `interpolated` by the source) | Unknown (22 every frame, no gaps; y sign unconfirmed) | Yes (100% of frames, no z) | No | Yes | Yes | 1 of 1, converted with caveats: 10 Hz; half of rows source-interpolated; y sign unconfirmed; internal-only license |
+| LaLiga 2 / Footovision | 2 (parked) | `unknown` (video-derived) | 5 (2 with player tracking) | 25 | Unknown (22 every frame, no flags; goalkeepers held) | Synthetic (interpolated from events) | Yes (5 of 5) | Yes | Yes | No (parked) |
 
 **Next to download and inspect:** Metrica, Hammarby, Alfheim (Alfheim tracks one team only).
 

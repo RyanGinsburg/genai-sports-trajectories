@@ -8,7 +8,7 @@ from __future__ import annotations
 import copy
 import sys
 
-from common_fixtures import run
+from common_fixtures import need_games, run
 from src.common.load import list_game_ids
 from src.common.splits import leave_one_match_out, load_manifest, split_of, validate_manifest, view
 
@@ -20,6 +20,7 @@ def test_views_match_spec():
     idsse = [g for g in list_game_ids() if g.startswith("idsse_")]
     assert io["val"] == [WOH] and io["test"] == [WMX]
     assert sorted(io["train"]) == sorted(set(idsse) - {WMX, WOH}) and len(io["train"]) == 5
+    need_games(*a["train"], *a["test"])                                     # all11 needs Metrica + WCSF
     assert a["val"] == [WOH] and sorted(a["test"]) == sorted([WMX, "metrica_sample_game_3"])
     assert sorted(a["train"]) == sorted(io["train"] + ["metrica_sample_game_1", "metrica_sample_game_2",
                                                        "wcsf_groningen_match1"])
@@ -53,6 +54,8 @@ def test_overlap_and_upload_assertions():
 
 
 def test_leave_one_match_out():
+    v = view("all11")
+    need_games(*v["train"], *v["val"], *v["test"])
     folds = list(leave_one_match_out())
     assert len(folds) == 11 and sorted(g for g, _ in folds) == list_game_ids()
     for g, f in folds:

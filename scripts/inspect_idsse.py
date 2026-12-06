@@ -5,7 +5,7 @@
 Per match: competition, duration, frame gaps, players per frame, missing
 values, coordinate ranges and precision, whether positions really update every
 frame, speeds, orientation, ball status, and the event file's contents. The
-findings are written up in docs/DATASET_COMPARISON.md.
+findings were written up in docs/DATASET_COMPARISON.md (removed from the public repo; see the git history).
 """
 
 from __future__ import annotations

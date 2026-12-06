@@ -29,10 +29,10 @@ forecasting with tokens against forecasting with coordinates.
 **Goal: build as large a standardized corpus as possible from trustworthy
 professional all-player tracking datasets.**
 
-1. **Find datasets.** Look for professional, full-pitch, all-player tracking data. Add each one to [docs/DATASET_LIST.md](docs/DATASET_LIST.md) once it has been inspected.
+1. **Find datasets.** Look for professional, full-pitch, all-player tracking data. Add each one to [docs/history/DATASET_LIST.md](DATASET_LIST.md) once it has been inspected.
 2. **Tier them.** Tier 1 means all positions are observed, Tier 2 means broadcast-derived or estimated, Tier 3 means amateur or out of scope. The definitions are in `DATASET_LIST.md`. Tier 1 comes first.
 3. **Inspect each one.** Check frame rate, completeness, ball, events, coordinate conventions and quality problems. Record the findings in `docs/datasets/<name>.md`.
-4. **Standardize each one** into the shared format in [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md), with that dataset's own converter, `src/converters/<name>.py`.
+4. **Standardize each one** into the shared format in [docs/DATA_FORMAT.md](../DATA_FORMAT.md), with that dataset's own converter, `src/converters/<name>.py`.
 
 Each dataset is handled by its own Claude Code session with the same prompt, in
 two phases with a review gate after each step:
@@ -76,7 +76,7 @@ observed data separately.
 
 Weeks 1–2 (Phase 1, data) are closed with 11 standardized matches: IDSSE ×7
 (25 Hz), Metrica ×3 (25 Hz), WCSF Groningen ×1 (10 Hz). The feasibility audit
-is `docs/feasibility_report.md`. Phase 2 replaces the Week 3/4 plan above with
+is `docs/history/feasibility_report.md`. Phase 2 replaces the Week 3/4 plan above with
 two tracks that run in parallel, each in its own chat and branch:
 
 | | Track A: text-to-trajectory | Track B: coordinates vs movement tokens |

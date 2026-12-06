@@ -142,6 +142,9 @@ def test_events_match_tracking_not_mirror() -> None:
 
 
 def main() -> int:
+    if not ((REPO_ROOT / "data/standardized/metrica").is_dir() and (REPO_ROOT / "data/raw/metrica").is_dir()):
+        print("SKIP: needs data/raw/metrica/ and data/standardized/metrica/ (not redistributable, not in the public repo)")
+        sys.exit(0)
     n, share = position_label_agreement()
     print(f"raw Game 3 position labels: {n} wide player-periods, {share:.0%} on the expected side")
     print(f"raw Game 3 substitutes enter at y = {[round(v, 1) for v in raw_game3_bench_y()]}")

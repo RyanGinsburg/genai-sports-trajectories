@@ -10,7 +10,7 @@ import sys
 import numpy as np
 import pandas as pd
 
-from common_fixtures import run, synthetic_match
+from common_fixtures import need_games, run, synthetic_match
 from src.common.load import load_match
 from src.common.windows import FILTERS, PRESETS, count_preset, count_windows, extract_preset, extract_windows, preset_params
 
@@ -103,6 +103,7 @@ def test_parameter_errors():
 
 
 def test_presets():
+    need_games("wcsf_groningen_match1")
     assert PRESETS["gen_20s_2p5hz"] == {"rate_hz": 2.5, "input_s": 20.0, "horizon_s": 0.0, "stride_s": 20.0,
                                         "train_stride_s": 10.0}
     assert PRESETS["pred_7s_5hz"] == {"rate_hz": 5.0, "input_s": 2.0, "horizon_s": 5.0, "stride_s": 7.0,
@@ -132,6 +133,7 @@ def test_presets():
 
 
 def test_audit_counts_idsse_metrica():
+    need_games("metrica_sample_game_1")
     # audit E2.2 (20 s, no overlap): J03WMX 115, J03WN1 5 (68 without lt22), Metrica G1 54 (206 w/o ball_miss)
     for gid, usable, drop, without in (("idsse_DFL-MAT-J03WMX", 115, "anomaly", 122),
                                        ("idsse_DFL-MAT-J03WN1", 5, "lt22", 68),

@@ -13,8 +13,8 @@ __pycache__/
 .idea/
 
 # Data: raw files and loader caches stay local.
-# data/README.md and data/standardized/ are tracked (repo is private; Metrica
-# and WCSF are not licensed for public redistribution).
+# data/README.md and data/standardized/ are tracked: IDSSE only in this public repo
+# (Metrica and WCSF are not licensed for public redistribution and stay local).
 # Layout: data/raw|cache|standardized/<dataset>/
 data/*
 !data/README.md

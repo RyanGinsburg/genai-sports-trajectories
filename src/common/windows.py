@@ -3,7 +3,7 @@
 Timeline: each match's periods are laid end to end on the NATIVE grid (P1 frames
 0..n1-1, then P2, ...), frame index = round(timestamp * fps). Windows of
 input_s + horizon_s seconds start at native frame 0 and step by stride_s. This is the
-audit's timeline (scripts/analysis/clip_budget.py), so counts match its tables.
+audit's timeline (scripts/analysis/clip_budget.py (feasibility-audit scripts, kept in the git history)), so counts match its tables.
 
 Filters are evaluated on EVERY NATIVE frame inside the window (so counts do not depend
 on rate_hz); each can be switched off. Defaults = the audit:

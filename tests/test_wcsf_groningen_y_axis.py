@@ -50,6 +50,9 @@ def _load():
     return raw, tr, ball, meta
 
 
+if not ((REPO_ROOT / "data/standardized/wcsf_groningen").is_dir() and (REPO_ROOT / "data/raw/wcsf_groningen").is_dir()):
+    print("SKIP: needs data/raw/wcsf_groningen/ and data/standardized/wcsf_groningen/ (not redistributable, not in the public repo)")
+    sys.exit(0)
 RAW, TR, BALL, META = _load()
 
 

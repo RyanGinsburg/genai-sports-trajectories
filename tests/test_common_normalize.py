@@ -10,7 +10,7 @@ import sys
 
 import numpy as np
 
-from common_fixtures import run, synthetic_match
+from common_fixtures import need_games, run, synthetic_match
 from src.common.load import list_game_ids, load_match
 from src.common.normalize import Y_SIGN_UNCONFIRMED_DATASETS, attack_direction, normalize_match, random_mirror
 
@@ -51,6 +51,7 @@ def test_real_matches_home_attacks_plus_x():
 
 
 def test_wcsf_y_sign_flag_matches_notes():
+    need_games("wcsf_groningen_match1")
     m = load_match("wcsf_groningen_match1", tracking_columns=[])
     assert any("y sign unconfirmed" in s.lower() for s in m.metadata["notes"])
     assert attack_direction(m).y_sign_confirmed is False

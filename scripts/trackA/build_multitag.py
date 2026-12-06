@@ -3,7 +3,7 @@
     .venv/bin/python scripts/trackA/build_multitag.py              # build + print tag survey, tokens, cost
     .venv/bin/python scripts/trackA/build_multitag.py --survey-only  # distributions only, writes nothing
 
-Plan and pass criteria: docs/TRACK_A_CAPTION_PLAN.md, "Multi-tag retrain". Local only; no network.
+Plan and pass criteria: docs/history/CAPTION_PLAN.md, "Multi-tag retrain". Local only; no network.
 
 20 s clips (50 frames at 2.5 Hz), preset gen_20s_2p5hz as in the delta model (train stride 10 s,
 val/test 20 s), idsse_only view. One caption-mode example per clip. The prompt carries one tag

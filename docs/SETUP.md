@@ -33,5 +33,22 @@ Plain runner, no pytest:
 
 ```bash
 for f in tests/test_*.py; do .venv/bin/python "$f" || echo "FAILED: $f"; done
-.venv/bin/python scripts/common_verify_audit.py     # reproduces the feasibility audit's numbers
 ```
+
+Each test prints PASS, FAIL or SKIP. In a fresh clone some tests SKIP, each with the
+reason:
+
+- Metrica and WCSF Groningen tests: their data can't be redistributed, so it is not in
+  this repo;
+- tests on the Track A training files: build them first (IDSSE only, no network, a few
+  minutes; the output is git-ignored under `data/processed/`):
+
+  ```bash
+  .venv/bin/python scripts/trackA/build_training_file.py
+  .venv/bin/python scripts/trackA/build_training_file.py --mode caption
+  .venv/bin/python scripts/trackA/build_pilot_speed.py
+  .venv/bin/python scripts/trackA/build_multitag.py
+  ```
+
+- the demo build test: it needs the model samples from River, which cost money and are
+  not in the repo.

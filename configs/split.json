@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Match-level splits shared by Track A and Track B (docs/COMMON_API.md). Leave-matches-out: a match is in exactly one split per view. Proposed in docs/feasibility_report.md E2.4.",
+  "description": "Match-level splits shared by Track A and Track B (docs/COMMON_API.md). Leave-matches-out: a match is in exactly one split per view. Proposed in docs/history/feasibility_report.md E2.4.",
   "views": {
     "idsse_only": {
       "use": "Track A (hosted fine-tuning: IDSSE only, the only dataset licensed for redistribution)",

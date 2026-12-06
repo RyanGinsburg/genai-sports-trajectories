@@ -2,9 +2,13 @@
 
 Research repo: can professional soccer player trajectories be represented as
 discrete movement tokens? **Current phase: Phase 2 (two tracks on a shared
-base, see below and `PROJECT_PLAN.md`).** Phase 1 (data collection and
+base, see below and `docs/history/PROJECT_PLAN.md`).** Phase 1 (data collection and
 standardization) is closed: 11 matches converted (only the 7 IDSSE matches are in this public repo's `data/standardized/`; Metrica and WCSF stay local). Only do what
 the current task's prompt asks; stop and report when a task is done.
+
+Status (2026-12-06): Track A is finished (results in `docs/WRITEUP.md`, demo built by
+`scripts/trackA/build_demo.py`); Track B is paused, its work in progress is on branch
+`track-b/coords-vs-tokens`. Planning notes and logs from earlier phases are in `docs/history/`.
 
 In Phase 1, one session worked on **one dataset**, using the dataset prompt.
 
@@ -42,17 +46,17 @@ Still in force:
 | Loader caches | `data/cache/<dataset>/` |
 | Standardized output | `data/standardized/<dataset>/<game_id>/` |
 | Converter | `src/converters/<dataset>.py` (one file per dataset; shared helpers in `src/converters/common.py` only once two converters need them) |
-| Our own raw parsers | `src/loaders/<dataset>.py` (IDSSE and PFF already have one) |
+| Our own raw parsers | `src/loaders/<dataset>.py` (IDSSE, Metrica and WCSF have one) |
 | Schema in code | `src/schema.py`: column lists, allowed values and the coordinate convention from `docs/DATA_FORMAT.md`. Used by converters and the validator; keep it in sync with the doc |
 | Validator | `scripts/validate_dataset.py`: one script for all datasets, run as `--dataset <name> [--game <game_id>]` |
 | Validation report | `data/standardized/<dataset>/validation_report.md` (generated), plus a short summary in the dataset's notes |
 | Inspection scripts | `scripts/inspect_<dataset>.py` |
 | Frame plots | `scripts/plot_frame.py --dataset <name> --game <game_id> --period P --timestamp T`, written to `data/figures/<dataset>/` (git-ignored) |
-| Tests | `tests/test_<dataset>_*.py`, runnable with plain `.venv/bin/python` (pytest isn't installed) |
+| Tests | `tests/test_<dataset>_*.py`, runnable with plain `.venv/bin/python` (pytest isn't installed). A test that needs data this checkout doesn't have (Metrica/WCSF, raw archives, generated `data/processed/` files) calls `need_games`/`need_files` from `tests/common_fixtures.py` and reports SKIP with the reason |
 | Anomalies | `src/anomalies.py` writes the optional `anomalies.csv` (jumps > 50 m/s, frozen ≥ 1 s) from standardized tracking. Every converter should call it; never "fix" tracking instead |
 | Validator tests | `tests/test_validate_dataset.py`: rerun after any validator change; all cases must stay caught |
 | Dataset notes | `docs/datasets/<dataset>.md`: source, license, tracking type, conventions, quality notes, status. Copy the structure of `docs/datasets/idsse.md` |
-| Inventory | Update the dataset's row and entry in `docs/DATASET_LIST.md` |
+| Inventory | Update the dataset's row and entry in `docs/history/DATASET_LIST.md` |
 
 `<dataset>` is the folder name under `data/raw/`, lowercase with underscores.
 
@@ -70,7 +74,7 @@ Still in force:
 ## Shared files: edit with care
 
 These are used by every dataset, and another session may be editing them too:
-`docs/DATA_FORMAT.md`, `docs/DATASET_LIST.md`, `scripts/validate_dataset.py`,
+`docs/DATA_FORMAT.md`, `docs/history/DATASET_LIST.md`, `scripts/validate_dataset.py`,
 `requirements.txt`. Make small, targeted edits rather than rewriting them. Keep
 `validate_dataset.py` dataset-agnostic: it reads only standardized output,
 never raw files.

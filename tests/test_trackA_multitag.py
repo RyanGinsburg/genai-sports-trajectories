@@ -15,7 +15,7 @@ import sys
 
 import numpy as np
 
-from common_fixtures import REPO_ROOT, run
+from common_fixtures import REPO_ROOT, need_files, run
 from test_trackA_river_scripts import no_network
 
 from src.trackA.prompt_layer import CROSSINGS, SPEED, interpret
@@ -35,6 +35,7 @@ def _jsonl(p):
 
 
 def test_training_file():
+    need_files(D / "manifest_caption.json", how="run scripts/trackA/build_multitag.py")
     bm = _load("build_multitag")
     man = json.loads((D / "manifest_caption.json").read_text())
     assert man["mode"] == "caption" and man["format"] == "delta" and man["multitag"] == ["speed", "crossings"]
@@ -57,6 +58,7 @@ def test_training_file():
 
 
 def test_eval_prompts():
+    need_files(D / "manifest_caption.json", how="run scripts/trackA/build_multitag.py")
     ev = _jsonl(D / "eval_prompts.jsonl")
     by = {p: [r for r in ev if r["pair"] == p] for p in ("asked", "speed_dose", "cross_dose")}
     assert [len(v) for v in by.values()] == [60, 60, 60] and all(r["split"] == "test" for r in ev)
@@ -159,6 +161,7 @@ def test_scorer_ranks_and_clip_bootstrap():
 
 
 def test_scorer_obeys_and_ignores():
+    need_files(D / "manifest_caption.json", how="run scripts/trackA/build_multitag.py")
     me = _load("multitag_eval")
     obey = me.evaluate(me.measure(_fake_samples("obey")))
     assert obey["n_valid"] == 359 and obey["pass"]
@@ -183,6 +186,7 @@ def test_scorer_obeys_and_ignores():
 
 
 def test_scorer_script_writes_report():
+    need_files(D / "manifest_caption.json", how="run scripts/trackA/build_multitag.py")
     me = _load("multitag_eval")
     tmp = REPO_ROOT / "data/processed/river/samples/_test_multitag_eval"
     try:

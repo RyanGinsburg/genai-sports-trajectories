@@ -204,7 +204,7 @@ def tempo_request(text: str) -> dict:
     (which includes "patient", "probing", "controlled possession", ...) sets speed 1.9 as well as
     crossings 0. The demo maps tempo words only, so "patient possession play" stays at the default
     speed 2.4 and "slow build-up" is reported as not supported, because its crossings part has no
-    measured effect (multi-tag retrain, docs/TRACK_A.md). "slow build-up" itself still gets speed 1.9
+    measured effect (multi-tag retrain, docs/WRITEUP.md). "slow build-up" itself still gets speed 1.9
     here, through the tempo word "slow". The page says this when a style phrase is found.
     """
     t = " ".join(text.lower().split())

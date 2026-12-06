@@ -15,7 +15,7 @@ import types
 
 import numpy as np
 
-from common_fixtures import REPO_ROOT, run
+from common_fixtures import REPO_ROOT, need_files, run
 from test_trackA_river_scripts import SECRET, no_network
 
 D = REPO_ROOT / "data/processed/river/pilot_speed_r0p5"
@@ -33,6 +33,7 @@ def _jsonl(p):
 
 
 def test_training_file():
+    need_files(D / "manifest_caption.json", how="run scripts/trackA/build_pilot_speed.py")
     bp = _load("build_pilot_speed")
     man = json.loads((D / "manifest_caption.json").read_text())
     assert man["mode"] == "caption" and man["format"] == "delta" and man["overrides"] == {"input_s": 8.0, "stride_s": 8.0}
@@ -54,6 +55,7 @@ def test_training_file():
 
 
 def test_eval_prompts_and_sampling_loader():
+    need_files(D / "manifest_caption.json", how="run scripts/trackA/build_pilot_speed.py")
     ev = _jsonl(D / "eval_prompts.jsonl")
     asked = [r for r in ev if r["pair"] == "speed_asked"]
     dose = [r for r in ev if r["pair"] == "speed_dose"]
@@ -85,6 +87,7 @@ def _fake_samples(mode: str) -> list[dict]:
 
 
 def test_evaluation_detects_steering():
+    need_files(D / "manifest_caption.json", how="run scripts/trackA/build_pilot_speed.py")
     pe = _load("pilot_speed_eval")
     obey = pe.evaluate(pe.measure(_fake_samples("obey")))
     assert obey["n_valid"] == 239
@@ -98,6 +101,7 @@ def test_evaluation_detects_steering():
 
 
 def test_eval_script_writes_report():
+    need_files(D / "manifest_caption.json", how="run scripts/trackA/build_pilot_speed.py")
     pe = _load("pilot_speed_eval")
     tmp = REPO_ROOT / "data/processed/river/samples/_test_pilot_eval"
     try:
@@ -168,6 +172,7 @@ class _FakeTrainRiver:
 
 
 def test_epoch_checkpoints():
+    need_files(D / "manifest_caption.json", how="run scripts/trackA/build_pilot_speed.py")
     rt = _load("river_train")
     fake = _FakeTrainRiver()
     rt.import_river = lambda: fake
@@ -189,6 +194,7 @@ def test_epoch_checkpoints():
 
 
 def test_third_epoch_resume_plan():
+    need_files(D / "manifest_caption.json", how="run scripts/trackA/build_pilot_speed.py")
     rt = _load("river_train")
     full = rt.batches(1260, 8, 3, 0)
     third = rt.batches(1260, 8, 1, 0, start_epoch=2)

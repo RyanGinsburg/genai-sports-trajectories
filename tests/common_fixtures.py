@@ -16,14 +16,37 @@ from src.common.load import Match  # noqa: E402
 HOME, AWAY = "syn_home", "syn_away"
 
 
+class Skip(Exception):
+    """The test needs data this checkout doesn't have; reported as SKIP, not as a failure."""
+
+
+def need_games(*game_ids: str) -> None:
+    """Skip unless every game's dataset is in data/standardized/. The public repo ships IDSSE
+    only: Metrica and WCSF can't be redistributed, so their tests skip there."""
+    from src.common.load import DATASETS, STD_ROOT
+    missing = sorted({d for g in game_ids for d in DATASETS if g.startswith(d + "_") and not (STD_ROOT / d).is_dir()})
+    if missing:
+        raise Skip(f"needs {' and '.join(missing)} standardized data (not redistributable, not in the public repo)")
+
+
+def need_files(*paths, how: str) -> None:
+    """Skip unless every path exists; `how` says how to make it (e.g. the build command)."""
+    missing = [Path(p) for p in paths if not Path(p).exists()]
+    if missing:
+        m = missing[0]
+        raise Skip(f"needs {m.relative_to(REPO_ROOT) if m.is_relative_to(REPO_ROOT) else m}: {how}")
+
+
 def run(tests) -> int:
-    """Plain runner: print PASS/FAIL per test, return exit code."""
+    """Plain runner: print PASS/FAIL/SKIP per test, return exit code (skips don't fail)."""
     failed = 0
     for t in tests:
         try:
             t()
             print(f"PASS {t.__name__}")
-        except Exception as exc:  # noqa: BLE001 - report any failure
+        except Skip as exc:
+            print(f"SKIP {t.__name__}: {exc}")
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 - report any failure
             failed += 1
             print(f"FAIL {t.__name__}: {type(exc).__name__}: {exc}")
     return 1 if failed else 0

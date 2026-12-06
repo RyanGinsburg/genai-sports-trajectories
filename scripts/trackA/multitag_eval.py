@@ -15,7 +15,7 @@ Per tag (speed, crossings), scored separately:
                  tag at the clip's own value): OLS slope of generated on requested, 95% CI from a
                  bootstrap that resamples whole clips; mean generated value per level
 
-Pass criteria, fixed in docs/TRACK_A_CAPTION_PLAN.md ("Multi-tag retrain") before any run, per tag:
+Pass criteria, fixed in docs/history/CAPTION_PLAN.md ("Multi-tag retrain") before any run, per tag:
 Spearman >= 0.3 with CI above 0 on >= 100 valid samples (asked + that tag's dose set), and
 slope >= 0.5 with CI above 0. The retrain passes if both tags pass.
 Reported, not criteria: validity, mean |generated - requested| per tag, cross-talk (slope of

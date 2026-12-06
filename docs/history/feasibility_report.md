@@ -10,15 +10,15 @@ captions, serializers, tokenizers or models built.
 
 | Script | Step |
 |---|---|
-| [`scripts/analysis/inventory.py`](../scripts/analysis/inventory.py) | 1. Corpus inventory |
-| [`scripts/analysis/clip_budget.py`](../scripts/analysis/clip_budget.py) | 2. Clip budget, token estimate, split |
-| [`scripts/analysis/captions.py`](../scripts/analysis/captions.py) | 3. Caption descriptors and draft labels |
-| [`scripts/analysis/representation.py`](../scripts/analysis/representation.py) | 4. Representation blockers |
-| [`scripts/analysis/viewer_sizes.py`](../scripts/analysis/viewer_sizes.py) | 5. File sizes, load cost |
-| [`scripts/analysis/cv_baseline.py`](../scripts/analysis/cv_baseline.py) | 6. Constant-velocity baseline |
-| [`scripts/analysis/sharing_check.py`](../scripts/analysis/sharing_check.py) | 7. Sharing readiness, license files, installed tokenizers, WCSF frame parity |
+| `scripts/analysis/inventory.py` | 1. Corpus inventory |
+| `scripts/analysis/clip_budget.py` | 2. Clip budget, token estimate, split |
+| `scripts/analysis/captions.py` | 3. Caption descriptors and draft labels |
+| `scripts/analysis/representation.py` | 4. Representation blockers |
+| `scripts/analysis/viewer_sizes.py` | 5. File sizes, load cost |
+| `scripts/analysis/cv_baseline.py` | 6. Constant-velocity baseline |
+| `scripts/analysis/sharing_check.py` | 7. Sharing readiness, license files, installed tokenizers, WCSF frame parity |
 
-Shared read helpers are in `scripts/analysis/_common.py`. Setting `FEAS_OUT=<dir>` also writes the result tables as CSV.
+Shared read helpers were in `scripts/analysis/_common.py`. *(The `scripts/analysis/` folder was removed from the public repository on 2026-12-06; it is in the git history. It also read PFF data, which is not part of this repository.)* Setting `FEAS_OUT=<dir>` also writes the result tables as CSV.
 
 > **Phase note.** `PROJECT_PLAN.md` puts the project in Weeks 1–2 (data). It lists train/test splits, resampling and
 > playing-direction normalization as out of scope, and `CLAUDE.md` forbids code for them. This audit only *counts* what

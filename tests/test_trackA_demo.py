@@ -14,11 +14,13 @@ import shutil
 import subprocess
 import sys
 
-from common_fixtures import REPO_ROOT, run
+from common_fixtures import REPO_ROOT, need_files, run
 from test_trackA_river_scripts import no_network
 
 TPL = REPO_ROOT / "viewer" / "demo_template.html"
 TMP = REPO_ROOT / "data" / "processed" / "_test_demo"
+SAMPLES = [REPO_ROOT / "data/processed/river/samples" / f for f in
+           ("delta-full/samples.jsonl", "multitag-final/samples.jsonl", "multitag-final/multitag_report.json")]
 
 
 def _load():
@@ -41,6 +43,7 @@ def test_template_has_no_data():
 
 
 def test_build_page():
+    need_files(*SAMPLES, how="needs the model samples from River (paid inference, see docs/WRITEUP.md)")
     bd = _load()
     try:
         with no_network():

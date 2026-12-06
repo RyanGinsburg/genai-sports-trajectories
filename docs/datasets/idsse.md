@@ -20,7 +20,7 @@
 ## Status
 
 - Downloaded: **yes**, into `data/raw/idsse/`
-- Inspected: **yes**. Findings are in [docs/DATASET_COMPARISON.md](../DATASET_COMPARISON.md) §2; raw conventions re-checked on DFL-MAT-J03WMX (2026-11-11, below)
+- Inspected: **yes**. Findings were written up in an IDSSE vs PFF comparison (in the git history, `docs/DATASET_COMPARISON.md` §2); raw conventions re-checked on DFL-MAT-J03WMX (2026-11-11, below)
 - Standardized: **7 of 7** (2026-11-11). Validation: 2 PASS, 5 WARN (position resets in the 2. Bundesliga games, see below); no FAIL
 - y-axis: verified independently (throw-in `Side`), regression test `tests/test_idsse_y_axis.py` passes on all 7
 

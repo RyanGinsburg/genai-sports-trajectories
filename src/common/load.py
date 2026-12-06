@@ -24,7 +24,7 @@ from src import schema
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STD_ROOT = REPO_ROOT / "data" / "standardized"
 
-# The standardized datasets of Phase 2. DataStadium is excluded entirely (PROJECT_PLAN.md).
+# The standardized datasets of Phase 2. DataStadium is excluded entirely (docs/history/PROJECT_PLAN.md).
 DATASETS = ("idsse", "metrica", "wcsf_groningen")
 EXCLUDED_DATASET_MARKERS = ("datastadium",)
 

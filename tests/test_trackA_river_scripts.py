@@ -14,10 +14,11 @@ import shutil
 import socket
 import sys
 
-from common_fixtures import REPO_ROOT, run
+from common_fixtures import REPO_ROOT, need_files, run
 from src.trackA.river_io import RedactFilter, SecretMissing, api_key, to_datum
 
 SECRET = "rv_testSECRET0123456789"
+MIXED = REPO_ROOT / "data/processed/river/delta_r0p5/manifest_mixed.json"
 
 
 def _load(name):
@@ -67,6 +68,7 @@ def _exit_msg(fn, *a):
 
 
 def test_train_dry_run_no_network_no_sdk():
+    need_files(MIXED, how="run scripts/trackA/build_training_file.py")
     rt = _load("river_train")
     sys.modules.pop("river_client", None)
     with no_network() as out:
@@ -77,6 +79,7 @@ def test_train_dry_run_no_network_no_sdk():
 
 
 def test_train_run_guards_and_secret():
+    need_files(MIXED, how="run scripts/trackA/build_training_file.py")
     rt = _load("river_train")
     with no_network() as out:
         assert "--max-usd" in _exit_msg(rt.main, ["--run", "--no-decode-check"])
@@ -94,6 +97,7 @@ def test_train_run_guards_and_secret():
 
 
 def test_sample_dry_run_and_guards():
+    need_files(MIXED, how="run scripts/trackA/build_training_file.py")
     rs = _load("river_sample")
     name = "_test_dry"
     try:
@@ -163,6 +167,7 @@ class _FakePending:
 
 def test_sample_resume_after_interrupt():
     """Small calls, saved after each; a re-run resumes and re-uses the interrupted call's key."""
+    need_files(MIXED, how="run scripts/trackA/build_training_file.py")
     import json as _json
     rs = _load("river_sample")
     name = "_test_resume"

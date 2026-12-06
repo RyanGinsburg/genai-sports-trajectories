@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sys
 
-from common_fixtures import run
+from common_fixtures import need_games, run
 from src import schema
 from src.common.load import list_game_ids, load_match, game_dir
 
@@ -19,11 +19,17 @@ EXPECTED = {
 
 
 def test_eleven_matches():
+    need_games(*EXPECTED)
     assert set(list_game_ids()) == EXPECTED, list_game_ids()
 
 
+def test_seven_idsse_matches():
+    assert set(list_game_ids(("idsse",))) == {g for g in EXPECTED if g.startswith("idsse_")}, list_game_ids()
+
+
 def test_load_all_tables():
-    for gid in sorted(EXPECTED):
+    """Every match present in this checkout (the public repo has the 7 IDSSE matches only)."""
+    for gid in sorted(set(EXPECTED) & set(list_game_ids())):
         m = load_match(gid, tracking_columns=["quality_flag"])
         assert m.game_id == gid and m.rate_hz == m.fps
         for c in schema.TABLES["tracking.parquet"]["required"]:
@@ -52,4 +58,4 @@ def test_missing_game_raises():
 
 
 if __name__ == "__main__":
-    sys.exit(run([test_eleven_matches, test_load_all_tables, test_datastadium_refused, test_missing_game_raises]))
+    sys.exit(run([test_seven_idsse_matches, test_eleven_matches, test_load_all_tables, test_datastadium_refused, test_missing_game_raises]))

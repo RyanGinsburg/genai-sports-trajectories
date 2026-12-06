@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sys
 
-from common_fixtures import run, synthetic_match
+from common_fixtures import need_games, run, synthetic_match
 from src.common.load import frame_index, load_match
 from src.common.resample import frames_for, measured_share_by_phase, resample_match, resample_table, stride_for
 
@@ -50,6 +50,7 @@ def test_synthetic_rows_and_phase():
 
 
 def test_quality_flag_preserved_wcsf():
+    need_games("wcsf_groningen_match1")
     m = load_match("wcsf_groningen_match1", tracking_columns=["quality_flag"])
     for rate in (2.5, 5.0):
         r = resample_match(m, rate)
@@ -65,6 +66,7 @@ def test_quality_flag_preserved_wcsf():
 
 
 def test_best_phase_wcsf_windows():
+    need_games("wcsf_groningen_match1")
     from src.common.resample import best_phase
     from src.common.windows import extract_preset
     m = load_match("wcsf_groningen_match1", tracking_columns=["quality_flag"])
@@ -91,6 +93,7 @@ def test_quality_flag_preserved_idsse_5hz():
 
 def test_null_quality_flag_metrica():
     """Metrica has quality_flag null on every row (string dtype): no flag, not a crash."""
+    need_games("metrica_sample_game_1")
     from src.common.resample import best_phase
     from src.common.windows import count_preset
     m = load_match("metrica_sample_game_1", tracking_columns=["quality_flag"])

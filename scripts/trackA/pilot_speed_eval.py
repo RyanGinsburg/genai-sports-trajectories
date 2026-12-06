@@ -13,7 +13,7 @@ samples (validity 1.0, all 20 frames) are measured.
                  generated on requested speed, 95% CI from a bootstrap over clips; the mean
                  generated speed per level
 
-Pass criteria fixed in docs/TRACK_A_CAPTION_PLAN.md before any run: Spearman >= 0.3 with the
+Pass criteria fixed in docs/history/CAPTION_PLAN.md before any run: Spearman >= 0.3 with the
 CI above 0 on >= 100 valid samples, and slope >= 0.5 with the CI above 0.
 Writes report.json + report.md next to the samples file.
 """

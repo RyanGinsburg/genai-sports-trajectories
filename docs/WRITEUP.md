@@ -1,8 +1,8 @@
 # Track A write-up: generating soccer trajectories from text with a fine-tuned LLM
 
 Phase 2, Track A, 2026-11-29 to 2026-12-06. Branch `track-a/river`. Full log, commands and every
-number with its source: `docs/TRACK_A.md`. Caption retrain and pilot design:
-`docs/TRACK_A_CAPTION_PLAN.md`.
+number with its source: `docs/history/TRACK_A_LOG.md`. Caption retrain and pilot design:
+`docs/history/CAPTION_PLAN.md`.
 
 ## Question
 

@@ -9,7 +9,7 @@ import sys
 
 import numpy as np
 
-from common_fixtures import run, synthetic_match
+from common_fixtures import need_games, run, synthetic_match
 from src.common import ordering
 from src.common.load import list_game_ids, load_match
 from src.common.normalize import normalize_match
@@ -65,6 +65,7 @@ def test_idsse_windows_gk_then_jersey():
 
 
 def test_wcsf_windows_guessed():
+    need_games("wcsf_groningen_match1")
     m, _ = normalize_match(load_match("wcsf_groningen_match1", tracking_columns=[]))
     w = extract_preset(m, "gen_20s_2p5hz")
     assert w.order_method == ordering.METHOD_MEANPOS and w.order_guessed.all()

@@ -1,4 +1,4 @@
-"""Speed-only caption pilot (docs/TRACK_A_CAPTION_PLAN.md, option C): training file + eval prompts.
+"""Speed-only caption pilot (docs/history/CAPTION_PLAN.md, option C): training file + eval prompts.
 
     .venv/bin/python scripts/trackA/build_pilot_speed.py        # build + print counts, tokens, cost, checks
 

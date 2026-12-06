@@ -26,8 +26,7 @@ use (e.g. a viewer export), not as a step before windowing.
 y positive to the left of +x (`docs/DATA_FORMAT.md`). After `normalize_match`, the home
 team attacks +x in every period.
 
-Scripts: `scripts/common_smoke.py` (end to end on one match),
-`scripts/common_verify_audit.py` (reproduces the audit numbers), `python -m src.common.splits`
+Script: `python -m src.common.splits`
 (clip counts per split). Setup, including the pre-commit hook: `docs/SETUP.md`. Tests: `tests/test_common_*.py`, plain runner
 (`.venv/bin/python tests/test_common_windows.py`).
 
@@ -104,7 +103,7 @@ to the heuristic and `order_guessed` is True for it.
 | `count_windows(...)` | same | `WindowCounts` | Filters only, nothing materialized. Logs the counts per reason (logger `src.common.windows`, INFO). |
 | `extract_preset(match, name, split=None, **overrides)` / `count_preset` | preset name; `split` `"train"` / `"val"` / `"test"` / `None` | as above | `train` uses `train_stride_s`; `val`, `test` and `None` use `stride_s` (no overlap) |
 | `preset_params(name, split=None)` | | dict of `extract_windows` arguments | |
-| `frame_flags(match)`, `window_flags(ff, L, stride)` | | per-frame / per-window flags | Ported from `scripts/analysis/clip_budget.py` |
+| `frame_flags(match)`, `window_flags(ff, L, stride)` | | per-frame / per-window flags | Ported from `scripts/analysis/clip_budget.py` (feasibility-audit scripts, kept in the git history) |
 
 **Timeline:** P1 then P2 on the native grid. Windows start at frame 0 and step by the
 stride, as in the audit.
@@ -214,7 +213,7 @@ errors, which is the audit's definition.
 Missing inputs propagate as NaN, so mask those agents out before scoring.
 
 **Reference numbers** (J03WMX, anchors every 2 s, players present over [t0 − 1 s, t0 + 10 s],
-63,922 pairs; `scripts/common_verify_audit.py` at 25 Hz, `scripts/common_smoke.py` at 5 Hz):
+63,922 pairs; produced by `scripts/common_verify_audit.py` at 25 Hz and `scripts/common_smoke.py` at 5 Hz, both kept in the git history):
 
 | ADE / FDE (m) | 1 s | 2 s | 5 s | 10 s |
 |---|---|---|---|---|

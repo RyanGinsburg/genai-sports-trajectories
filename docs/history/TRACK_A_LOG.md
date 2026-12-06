@@ -370,7 +370,7 @@ Quick capacity check before a long sampling run (one prompt, about $0.01, gives 
 
   Swapped - correct: -0.03 [95% bootstrap CI -0.58, +0.54]; correct < swapped in 18 of 36.
   None - correct: +0.70 [-0.08, +1.48] (out of distribution; side note only). **Verdict: the model
-  does not read the captions**, so the retrain plan applies (`docs/TRACK_A_CAPTION_PLAN.md`);
+  does not read the captions**, so the retrain plan applies (`docs/history/CAPTION_PLAN.md`);
   lower-temperature sampling would not help. The token-id check (1 sampling request,
   `return_prompt_token_ids=True`, request `09b104fa-9d86-4f7a-a51e-f3b76f3a903e`) timed out after
   300 s ("Sampling timed out"): River inference was again unavailable while the training-side
@@ -380,14 +380,14 @@ Quick capacity check before a long sampling run (one prompt, about $0.01, gives 
 
 ### Speed-only caption pilot (2026-12-04/05, runs `65da231c-a7ee-469f-a0f2-387566668a69` and `1ac22fcb-ee62-4775-b7f5-8c564b436ef3`)
 
-Design and data: `docs/TRACK_A_CAPTION_PLAN.md` ("Speed-only pilot as built"). 8 s clips, one
+Design and data: `docs/history/CAPTION_PLAN.md` ("Speed-only pilot as built"). 8 s clips, one
 `Tags: speed X.X` line as the only conditioning, 1,260 train examples, resumed from
 `delta-full-final`, LoRA rank 32, lr 2e-4, batch 8.
 
 - **Training:** 316 steps (2 epochs), 13:53-14:35, about $9.30. Val loss (32 val clips per pass)
   1126.9 (step 50), 1126.9 (100), 1118.2 (150), 1112.6 (200), 1110.5 (250), 1106.3 (300), 1106.8 (316).
   Checkpoints `pilot-speed-epoch1(-inf)` after step 158 and `pilot-speed-final(-inf)` after step 316.
-- **Third epoch** (rules fixed before the run: `docs/TRACK_A_CAPTION_PLAN.md`, "Third epoch"): resumed
+- **Third epoch** (rules fixed before the run: `docs/history/CAPTION_PLAN.md`, "Third epoch"): resumed
   from `pilot-speed-final` with optimizer state, same constant lr 2e-4, `--start-epoch 2`; 158 steps,
   15:48-16:08, about $4.70. Val loss 1114.9 (step 50), 1110.1 (100), 1110.4 (150), 1113.5 (158),
   slightly above epoch 2's last value (1106.8). Checkpoint `pilot-speed-e3-final(-inf)`.
@@ -428,7 +428,7 @@ Design and data: `docs/TRACK_A_CAPTION_PLAN.md` ("Speed-only pilot as built"). 8
 
 ### Multi-tag retrain (2026-12-06, run `9e3173f6-8c8c-41fd-a744-2de66b856894`)
 
-Design, tags, survey and the pass criteria (fixed before the run): `docs/TRACK_A_CAPTION_PLAN.md`
+Design, tags, survey and the pass criteria (fixed before the run): `docs/history/CAPTION_PLAN.md`
 ("Multi-tag retrain"). 20 s clips, one line `Tags: speed X.X, ball halfway crossings N` as the only
 conditioning, 770 train examples (4.12M tokens), resumed from `pilot-speed-e3-final` with optimizer
 state, LoRA rank 32, constant lr 2e-4, batch 8.

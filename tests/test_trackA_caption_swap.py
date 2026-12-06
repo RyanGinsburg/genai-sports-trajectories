@@ -11,7 +11,7 @@ import shutil
 import sys
 import types
 
-from common_fixtures import REPO_ROOT, run
+from common_fixtures import REPO_ROOT, need_files, run
 from test_trackA_river_scripts import SECRET, _exit_msg, no_network
 
 DATA = "data/processed/river/delta_r0p5/caption_test.jsonl"
@@ -108,6 +108,7 @@ class _FakeRiver:
 
 
 def test_requests_and_derangement():
+    need_files(REPO_ROOT / DATA, how="run scripts/trackA/build_training_file.py --mode caption")
     cs = _load()
     recs = cs.pick(cs.load(REPO_ROOT / DATA), 12, 0)
     for swap in ("random", "far"):
@@ -129,6 +130,7 @@ def test_requests_and_derangement():
 
 
 def test_guards_and_dry_run():
+    need_files(REPO_ROOT / DATA, how="run scripts/trackA/build_training_file.py --mode caption")
     cs = _load()
     name = "_test_swap_dry"
     try:
@@ -148,6 +150,7 @@ def test_guards_and_dry_run():
 
 
 def test_fake_run_and_summary():
+    need_files(REPO_ROOT / DATA, how="run scripts/trackA/build_training_file.py --mode caption")
     cs = _load()
     name = "_test_swap_run"
     fake = _FakeRiver()
@@ -183,6 +186,7 @@ def _fake_main(cs, fake, name, extra=()):
 
 
 def test_probe_timeout_stops_everything():
+    need_files(REPO_ROOT / DATA, how="run scripts/trackA/build_training_file.py --mode caption")
     cs = _load()
     name = "_test_swap_probe"
     fake = _FakeRiver(hang_forward_at=1)
@@ -196,6 +200,7 @@ def test_probe_timeout_stops_everything():
 
 
 def test_batch_deadline_and_timeout():
+    need_files(REPO_ROOT / DATA, how="run scripts/trackA/build_training_file.py --mode caption")
     cs = _load()
     name = "_test_swap_deadline"
     try:
@@ -214,6 +219,7 @@ def test_batch_deadline_and_timeout():
 
 
 def test_token_check_mismatch():
+    need_files(REPO_ROOT / DATA, how="run scripts/trackA/build_training_file.py --mode caption")
     cs = _load()
     name = "_test_swap_tokens"
     try:

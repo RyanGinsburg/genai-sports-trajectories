@@ -1,7 +1,7 @@
 """Clip descriptors for captions and for the steering test (IDSSE, normalized: home attacks +x).
 
 One array-based function, describe(), serves real and generated clips, on the 2.5 Hz
-samples the model sees (definitions follow scripts/analysis/captions.py, adapted):
+samples the model sees (definitions follow scripts/analysis/captions.py (feasibility-audit scripts, kept in the git history), adapted):
 
   poss_changes        changes of possession between consecutive samples with a known
                       possessor. Real clips: ball.possession_team_id at each sample time

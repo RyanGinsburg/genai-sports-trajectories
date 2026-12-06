@@ -14,7 +14,7 @@ import json
 from collections.abc import Iterator
 from pathlib import Path
 
-from src.common.load import REPO_ROOT, game_dir, list_game_ids
+from src.common.load import DATASETS, REPO_ROOT, STD_ROOT, game_dir, list_game_ids
 
 SPLIT_PATH = REPO_ROOT / "configs" / "split.json"
 SPLITS = ("train", "val", "test")
@@ -28,7 +28,10 @@ def load_manifest(path: Path = SPLIT_PATH) -> dict:
 
 def validate_manifest(m: dict, check_files: bool = True) -> None:
     """Every view: no match in two splits, no duplicates, every game_id exists, and the
-    idsse_only view holds only datasets in upload_allowed_datasets."""
+    idsse_only view holds only datasets in upload_allowed_datasets.
+
+    A game_id is checked on disk only if its dataset folder exists: the public repo ships
+    IDSSE only (Metrica and WCSF can't be redistributed), so their matches are skipped there."""
     allowed = set(m.get("upload_allowed_datasets", []))
     for view, v in m["views"].items():
         seen: dict[str, str] = {}
@@ -38,11 +41,16 @@ def validate_manifest(m: dict, check_files: bool = True) -> None:
             for g in ids:
                 assert g not in seen, f"{view}: {g} is in both {seen[g]} and {sp}"
                 seen[g] = sp
-                if check_files:
+                if check_files and _dataset_present(g):
                     game_dir(g)          # raises if the match is not in data/standardized/
         if view == "idsse_only":
             bad = [g for g in seen if not any(g.startswith(ds + "_") for ds in allowed)]
             assert not bad, f"idsse_only contains non-uploadable matches {bad}"
+
+
+def _dataset_present(game_id: str) -> bool:
+    ds = next((d for d in DATASETS if game_id.startswith(d + "_")), None)
+    return ds is None or (STD_ROOT / ds).is_dir()
 
 
 def view(name: str, path: Path = SPLIT_PATH) -> dict[str, list[str]]:

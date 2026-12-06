@@ -5,7 +5,7 @@
 For each variant x rounding over every usable clip of the split: tokens per frame line
 (frame lines incl. newline, divided by frames), header tokens, tokens per clip
 (header + frames), round-trip max error, compared with the audit's 142 pre-tokenizer
-pieces per frame (cl100k regex lower bound, docs/feasibility_report.md E2.3).
+pieces per frame (cl100k regex lower bound, docs/history/feasibility_report.md E2.3).
 Reads data/standardized only; writes nothing unless --json is given.
 """
 

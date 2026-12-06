@@ -4,7 +4,7 @@
     r = interpret("a back-and-forth game, but slow")
     r.speed, r.crossings, r.tag_line(), r.matched
 
-No model call. The tags are the ones the multi-tag retrain trains on (docs/TRACK_A_CAPTION_PLAN.md,
+No model call. The tags are the ones the multi-tag retrain trains on (docs/history/CAPTION_PLAN.md,
 "Multi-tag retrain"): mean player speed (m/s, 0.1 steps) and ball halfway-line crossings in a
 20 s clip. The low / medium / high values are the dose-response levels the evaluation tests (20 s
 train p10 / p50 / p90 for speed; 0 / 1 / 3 crossings), so the demo only asks for values that were
